@@ -1,0 +1,118 @@
+# AI-Orchestrator-MCP 버전 관리 및 릴리스 정책
+
+이 문서는 팀원과 AI 에이전트가 같은 기준으로 변경을 기록하고, 개발자가 릴리스의 버전과 포함 범위를 검토할 수 있도록 AI-Orchestrator-MCP의 3단계 버전 관리 정책을 기록한다.
+
+- **권장 저장 위치** · 프로젝트 루트 기준 `docs/VERSIONING.md`
+- **기록 기준일** · 2026-12-10
+- **도입 상태** · 2단계 기본 GitHub Actions 구축은 완료로 보고되었다. **Release Please는 구축 전**이며, 이 문서의 자동 릴리스 절차는 4단계 도입 이후에 적용한다.
+- **기존 이력 확인 상태** · 기존 Git 태그와 GitHub Releases는 미검증 상태다. `0.0.0`은 기존 정식 릴리스가 없다는 가정하에 정한 기준 버전이며, `0.1.0`은 첫 기능 릴리스의 목표 버전이다.
+
+## 1. 버전과 태그
+
+버전 문자열은 SemVer 2.0.0의 `MAJOR.MINOR.PATCH` 형식을 따른다. Git 태그에는 `v`를 붙인다. 예를 들어 버전 파일에는 `0.1.0`을, Git 태그에는 `v0.1.0`을 사용한다. `0.0.0`은 계산의 시작점이므로 그 자체를 발행할 필요는 없다. 변경 이력은 `CHANGELOG.md`에 기록한다. [Semantic Versioning 2.0.0](https://semver.org/lang/ko/)
+
+| 구분 | 증가 기준 |
+| --- | --- |
+| MAJOR | `1.0.0` 이후 공개 API에 하위 호환성이 깨지는 변경이 포함될 때 |
+| MINOR | 하위 호환성을 유지하면서 기능을 추가할 때. 프로젝트의 `0.x.x` 개발 기간에는 호환성이 깨지는 변경도 MINOR로 처리한다. |
+| PATCH | 하위 호환성을 유지하면서 버그를 수정하거나 성능을 개선할 때 |
+
+`0.x.x`는 초기 개발 기간이다. `1.0.0`은 안정적인 공개 API를 처음 명시하는 릴리스로 정하며 개발자가 전환을 승인한다. 일반 릴리스에서는 직전 릴리스 이후 포함된 변경 중 가장 큰 증가 수준을 한 번 적용한다. 예를 들어 `0.1.0` 이후 `fix`만 포함하면 `0.1.1`, `feat`와 `fix`가 함께 포함되면 `0.2.0`, 호환성이 깨지는 변경이 포함되면 초기 개발 정책에 따라 `0.2.0`을 예상한다.
+
+**실제 자동 계산값은 달라질 수 있다.** 기존 태그와 릴리스 이력, 기준 커밋과 버전, Release Please의 릴리스 유형과 버전 전략, 인식한 커밋에 따라 결과가 달라진다. 4단계에서 기존 태그의 이름과 대상 커밋, 연결된 GitHub Release를 확인한 뒤 기준을 정한다. 첫 릴리스 PR에서 제안 버전과 포함 커밋을 검토하고, 태그가 `v` 접두사만 사용하는 형식인지 확인한다. `0.x.x`에서 호환성이 깨지는 변경을 MINOR로 계산하는지도 검증한다. [Release Please 매니페스트 문서](https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md)
+
+## 2. Conventional Commits
+
+커밋 제목은 `type(scope): description`으로 작성한다. `scope`는 선택 사항이므로 생략하면 `type: description`이 된다. 제목의 설명은 한국어로 작성할 수 있다. 본문과 꼬리말은 필요할 때 작성하고 각 부분을 빈 줄로 구분한다. 어떤 유형이든 하위 호환성이 깨지는 변경에는 제목의 `!` 또는 `BREAKING CHANGE:` 꼬리말을 사용한다. 영향 범위와 마이그레이션 방법도 함께 기록한다. [Conventional Commits 1.0.0](https://www.conventionalcommits.org/ko/v1.0.0/)
+
+| 유형 | 용도 | 프로젝트의 버전 증가 기준 |
+| --- | --- | --- |
+| `feat` | 기능 추가 | MINOR |
+| `fix` | 버그 수정 | PATCH |
+| `perf` | 성능 개선 | PATCH |
+| `refactor` | 동작을 유지하는 코드 구조 개선 | 없음 |
+| `docs` | 문서 변경 | 없음 |
+| `style` | 코드 서식과 스타일 정리 | 없음 |
+| `test` | 테스트 추가 또는 수정 | 없음 |
+| `build` | 빌드 시스템과 의존성 변경 | 없음 |
+| `ci` | CI 워크플로우 변경 | 없음 |
+| `chore` | 기타 유지보수 | 없음 |
+| `revert` | 이전 변경 되돌리기 | 되돌리기가 현재 공개 동작에 미치는 영향에 따라 개발자가 판단 |
+| `!` 또는 `BREAKING CHANGE:` | 모든 유형에 적용할 수 있는 호환성 변경 표시 | `0.x.x`에서는 MINOR, `1.0.0` 이후에는 MAJOR |
+
+이 표는 팀의 분류 기준이다. 4단계에서는 선택한 릴리스 유형에서 `perf` 단독 변경이 PATCH 릴리스 PR을 만드는지, 문서·유지보수 변경만 있을 때 의도대로 동작하는지 확인한다. [Release Please의 릴리스 PR 생성 조건](https://github.com/googleapis/release-please#release-please-bot-does-not-create-a-release-pr-why)
+
+**Scope 예시** · `mcp`(MCP 서버·프로토콜), `agent`(AI 에이전트), `orchestrator`(작업 오케스트레이션), `router`(작업 분배·라우팅), `context`(컨텍스트), `memory`(메모리), `config`(환경·설정), `workflow`(작업 흐름), `release`(버전·릴리스), `deps`(외부 의존성). 프로젝트 구조에 맞춰 필요한 범위를 선택하거나 추가한다.
+
+```text
+feat(mcp): MCP 서버 초기 구조 구현
+fix(router): 작업 분배 시 잘못된 에이전트 선택 오류 수정
+perf(memory): 메모리 조회 성능 개선
+refactor(context): 컨텍스트 관리 구조 개선
+ci(release): Release Please 워크플로우 추가
+docs: 버전 관리 정책 문서화
+```
+
+```text
+feat(config)!: 에이전트 설정 키를 workers로 변경
+
+BREAKING CHANGE: 기존 agents 설정 키를 workers로 바꿔야 한다.
+```
+
+## 3. GitFlow와 Release Please의 역할
+
+| 브랜치 | 운영 방식 |
+| --- | --- |
+| `feature/*` | `develop`에서 분기해 기능을 구현하고 `develop`으로 PR을 연다. |
+| `develop` | 기능 변경을 통합한다. 릴리스할 변경은 `main`으로 PR을 연다. |
+| `release/*` | 필요할 때 `develop`에서 분기해 릴리스 후보를 안정화한다. `main`에 반영한 안정화 수정은 `develop`에도 동기화한다. |
+| `hotfix/*` | 긴급 수정은 `main`에서 분기해 `main`으로 PR을 연다. 수정 내용은 `develop`에도 동기화한다. |
+| `main` | 릴리스 대상 브랜치다. 개발 변경을 반영하고 Release Please가 생성한 릴리스 PR을 병합한다. |
+
+GitFlow는 브랜치와 변경사항의 통합을 관리한다. `develop → main`에는 **Merge Commit**을 사용해 개별 Conventional Commits를 보존한다. GitHub PR에서는 **Create a merge commit**을 선택한다. Fork 클라이언트의 GitFlow를 사용할 때는 태그를 자동 생성하는 `Release Finish`와 `Hotfix Finish` 동작을 피하고 PR로 병합한다. [GitFlow 원문](https://nvie.com/posts/a-successful-git-branching-model/), [GitHub PR 병합 방식](https://docs.github.com/en/pull-requests/reference/pull-request-merges)
+
+Release Please는 도입 후 `main`의 커밋을 분석해 버전을 제안하고, 릴리스 PR에 버전 파일과 `CHANGELOG.md` 변경을 담는다. 개발자가 릴리스 PR을 승인하고 병합하면 Release Please가 Git 태그와 GitHub Release를 생성한다. 일반 릴리스의 버전 계산과 태그·GitHub Release 생성은 Release Please로 일원화한다. `release/*`는 릴리스 후보를 안정화하는 브랜치이며, Release Please의 릴리스 PR은 버전 및 변경 이력을 `main`에 반영하는 PR이다. [Release Please 공식 문서](https://github.com/googleapis/release-please#whats-a-release-pr)
+
+## 4. GitHub Actions 실행 정책
+
+| 브랜치 | 기본 CI 자동 실행 | Release Please 도입 후 |
+| --- | --- | --- |
+| `feature/*` | `main` 또는 `develop` 대상 PR의 소스일 때 | 실행 안 함 |
+| `develop` | 브랜치 푸시(병합으로 발생한 푸시 포함), `develop` 대상 PR | 실행 안 함 |
+| `release/*` | `main` 또는 `develop` 대상 PR의 소스일 때 | 실행 안 함 |
+| `hotfix/*` | `main` 또는 `develop` 대상 PR의 소스일 때 | 실행 안 함 |
+| `main` | 브랜치 푸시(병합으로 발생한 푸시 포함), `main` 대상 PR | `main` 푸시에서 실행하도록 구성 예정 |
+
+2단계 기본 CI의 `pull_request.branches` 필터는 PR의 대상 브랜치를 기준으로 한다. 따라서 작업 브랜치에 푸시할 때는 해당 변경이 `main` 또는 `develop` 대상 PR에 반영될 때 PR CI가 실행된다. 수동 실행은 `workflow_dispatch`로 지원한다. 2단계의 CI는 Runner 환경과 저장소 체크아웃을 확인하는 수준이다. MCP 서버 빌드·테스트와 패키지 배포 자동화는 후속 단계에서 다룬다. [GitHub Actions 워크플로우 이벤트](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
+
+4단계에서 자동 생성된 릴리스 PR에도 CI가 실행되는지 확인한다. `GITHUB_TOKEN`으로 생성·갱신한 PR의 CI 실행에 별도 워크플로우 실행 승인이 필요한 경우, 권한이 있는 팀원이 실행을 승인한 뒤 결과를 확인한다. 워크플로우 실행 승인은 릴리스 PR 승인과 별개다. [GitHub Actions 워크플로우 트리거](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow)
+
+## 5. 릴리스 승인과 동기화
+
+이 절차는 Release Please 도입 후 적용한다.
+
+1. 릴리스할 변경을 PR로 `main`에 병합한다. Release Please가 `main`을 대상으로 릴리스 PR을 만들거나 갱신한다.
+2. 개발자가 제안 버전, 대상 변경, `CHANGELOG.md`, 버전 파일, 호환성 변경 안내와 해당 PR의 CI 결과를 확인한다.
+3. 개발자가 릴리스 PR을 승인하고 병합한다. Release Please 실행 후 GitHub Release와 `vMAJOR.MINOR.PATCH` 태그가 생성되었는지, 태그가 해당 릴리스 커밋을 가리키는지 확인한다.
+4. 릴리스 변경이 포함된 `main`을 `develop`으로 동기화한다. `main → develop` PR에서 버전 파일, `CHANGELOG.md`, 필요한 안정화·핫픽스 수정이 반영되는지 확인한다. 충돌이 있으면 `develop`의 진행 중인 변경과 릴리스 기록을 보존하도록 해결하고 CI를 확인한 뒤 병합한다.
+
+팀원과 AI 에이전트는 변경의 성격을 커밋에 표시하고, 호환성 변경이나 버전 불일치를 PR에 기록한다. 릴리스 승인과 예외 결정은 개발자가 맡는다.
+
+## 6. 예외 처리
+
+| 상황 | 처리 |
+| --- | --- |
+| 기존 태그나 릴리스 확인 | 첫 릴리스 PR을 병합하기 전에 기존 태그, 대상 커밋, GitHub Releases를 대조한다. 확인 결과에 맞춰 기준 버전과 다음 버전을 정한다. |
+| 제안 버전·변경 이력 불일치 또는 CI 누락·실패 | 병합을 보류한다. 기준 이력, 커밋 메시지, Release Please 설정 또는 CI 실행 조건을 점검하고 수정한 뒤 PR을 다시 검토한다. |
+| 긴급 수정 | `hotfix/* → main`으로 수정 PR을 검토·병합한다. 일반 릴리스 승인 절차를 거쳐 발행하고 수정과 릴리스 변경을 `develop`에 반영한다. |
+| 릴리스 PR 병합 후 자동화 실패 | Actions 로그와 이미 생성된 태그·GitHub Release를 확인한다. 원인을 해결하고 누락된 작업을 재실행할 때 중복 생성 여부를 확인한다. |
+| 자동화 도입 전 수동 발행이 꼭 필요한 경우 또는 버전 강제 지정 | 개발자가 대상 SHA, 버전, 사유를 PR이나 이슈에 기록하고 승인한다. 수동 발행 이력은 4단계에서 기준 이력에 반영한다. 도입 후 버전을 예외적으로 지정한 경우에도 릴리스 PR을 검토한다. |
+| 발행 후 결함 확인 | 기존 태그와 릴리스 코드를 보존하고, 수정 또는 되돌리기 변경을 검토해 새 버전으로 발행한다. |
+
+## 공식 참고 자료
+
+- 버전 번호, 공개 API와 초기 개발 규칙. [Semantic Versioning 2.0.0 한국어 명세](https://semver.org/lang/ko/)
+- 커밋 메시지 구성과 호환성 변경 표기. [Conventional Commits 1.0.0 한국어 명세](https://www.conventionalcommits.org/ko/v1.0.0/)
+- 브랜치 모델과 병합 방식. [GitFlow 원문](https://nvie.com/posts/a-successful-git-branching-model/), [GitHub PR 병합 방식](https://docs.github.com/en/pull-requests/reference/pull-request-merges)
+- 릴리스 PR, Actions 연동, 버전 초기화 및 태그 설정. [Release Please](https://github.com/googleapis/release-please), [Release Please Action](https://github.com/googleapis/release-please-action), [매니페스트 설정](https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md)
+- CI 실행 이벤트와 자동화에서 생성한 PR의 실행 조건. [GitHub Actions 워크플로우 이벤트](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows), [워크플로우 트리거](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
