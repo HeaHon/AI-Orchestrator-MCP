@@ -11,7 +11,7 @@ async def test_async_execution() -> None:
     """Verify that asynchronous tests can be executed."""
     result = await asyncio.sleep(0, result="completed")
 
-    assert result == "failed"
+    assert result == "completed"
 
 
 @pytest.mark.unit
