@@ -69,3 +69,9 @@ Headroom과 Ponytail은 Claude Code 작업에 적용한다. 세부 기준은 [CL
 - 잠재적인 문제 및 미해결 사항
 - 호환성 및 버전에 미치는 영향
 - 권장 Conventional Commit 메시지
+
+
+- `pyproject.toml`의 프로젝트 버전과 `uv.lock`의 프로젝트 자체 버전은 Release Please가 관리한다.
+- 일반적인 개발 작업에서는 해당 버전 필드를 임의로 변경하지 않는다.
+- Python 의존성 추가 및 변경은 uv 명령어를 사용하며 `uv.lock`을 직접 편집하지 않는다.
+- 의존성 변경 후 `uv lock --check`를 실행하여 Lock 파일의 유효성을 검증한다.

@@ -113,3 +113,28 @@ Release Please는 `main`의 커밋을 분석해 버전을 제안하고, 릴리�
 - 브랜치 모델과 병합 방식. [GitFlow 원문](https://nvie.com/posts/a-successful-git-branching-model/), [GitHub PR 병합 방식](https://docs.github.com/en/pull-requests/reference/pull-request-merges)
 - 릴리스 PR, Actions 연동, 버전 초기화 및 태그 설정. [Release Please](https://github.com/googleapis/release-please), [Release Please Action](https://github.com/googleapis/release-please-action), [매니페스트 설정](https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md)
 - CI 실행 이벤트와 자동화에서 생성한 PR의 실행 조건. [GitHub Actions 워크플로우 이벤트](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows), [워크플로우 트리거](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
+
+
+## Python 패키지 버전 관리
+
+Python 패키지의 버전은 Release Please를 통해 프로젝트 버전과 동기화한다.
+
+### 자동 관리 대상
+
+| 파일 | 관리 대상 |
+|---|---|
+| `.release-please-manifest.json` | 릴리스 버전 |
+| `version.txt` | 프로젝트 버전 |
+| `pyproject.toml` | Python 패키지 버전 |
+| `uv.lock` | 프로젝트 자체 패키지 버전 |
+| `CHANGELOG.md` | 릴리스 변경 이력 |
+
+### 관리 규칙
+
+- 모든 프로젝트 버전은 Semantic Versioning을 따른다.
+- 개발자 및 AI 에이전트는 버전 증가를 목적으로 버전 필드를 임의로 수정하지 않는다.
+- Release Please는 `extra-files` 설정을 통해 Python 패키지 버전을 동기화한다.
+- 일반적인 의존성 변경은 `uv add`, `uv remove`, `uv sync`, `uv lock` 등의 명령어를 사용한다.
+- `uv.lock`은 Git에서 추적하며 일반 개발 작업에서 직접 편집하지 않는다.
+- Release PR 병합 전 모든 버전 관리 파일의 버전 일치 여부와 Lock 파일 유효성을 검증한다.
+- 버전 불일치 또는 Lock 파일 검증 실패가 발생하면 문제를 해결하기 전까지 Release PR을 병합하지 않는다.

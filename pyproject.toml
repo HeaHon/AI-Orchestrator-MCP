@@ -4,7 +4,40 @@ version = "0.0.0"
 description = "An MCP-based multi-agent orchestration framework for AI-assisted software development."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+license = "MIT"
+license-files = ["LICENSE"]
+
+keywords = [
+    "mcp",
+    "ai",
+    "orchestration",
+    "multi-agent",
+    "codex",
+    "claude-code",
+]
+
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development",
+]
+
+dependencies = [
+    "pydantic>=2.14.4",
+]
+
+[project.urls]
+Homepage = "https://github.com/HeaHon/AI-Orchestrator-MCP"
+Repository = "https://github.com/HeaHon/AI-Orchestrator-MCP"
+Issues = "https://github.com/HeaHon/AI-Orchestrator-MCP/issues"
+Changelog = "https://github.com/HeaHon/AI-Orchestrator-MCP/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.7",
+]
 
 [build-system]
 requires = ["hatchling"]
