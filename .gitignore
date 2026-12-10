@@ -228,3 +228,9 @@ __marimo__/
 .coverage.*
 htmlcov/
 coverage.xml
+
+# CI verification environment
+.wheel-venv/
+
+# Test reports
+test-results.xml
