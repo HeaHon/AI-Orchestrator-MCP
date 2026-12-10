@@ -1,3 +1,5 @@
 """Temporary CI validation module."""
 
-import os
+
+def get_value() -> str:
+    return 'completed'
