@@ -1,5 +1,5 @@
 """Temporary CI validation module."""
 
 
-def get_value() -> str:
-    return 'completed'
+def get_value() -> int:
+    return "invalid"
