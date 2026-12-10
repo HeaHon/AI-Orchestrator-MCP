@@ -112,3 +112,48 @@ uv run --locked pyright
 - 실행용 의존성과 개발용 의존성을 구분한다.
 - `uv.lock`을 직접 편집하지 않는다.
 - 코드 검증 시 `uv run --locked`를 사용하여 의존성의 임의 변경을 방지한다.
+
+## Python Testing Policy
+
+### 테스트 도구
+
+- Python 자동화 테스트는 pytest를 사용한다.
+- 비동기 테스트는 pytest-asyncio를 사용한다.
+- 코드 커버리지 측정은 pytest-cov를 사용한다.
+- 테스트 도구 설정은 `pyproject.toml`에서 통합 관리한다.
+
+### 테스트 분류
+
+- `tests/unit/`: 개별 함수, 클래스 및 데이터 모델 검증
+- `tests/integration/`: 모듈 연동 및 통제된 외부 프로세스 실행 검증
+- `tests/live/`: 실제 Codex 및 Claude Code CLI 실행 검증
+- `tests/fixtures/`: 테스트용 데이터 및 가짜 외부 실행 환경
+
+### 테스트 작성 규칙
+
+- 테스트 파일과 함수 이름은 `test_`로 시작한다.
+- 테스트 유형에 적절한 pytest Marker를 지정한다.
+- 테스트는 가능한 한 독립적이고 재현 가능하게 작성한다.
+- 정상 동작뿐 아니라 예외, 경계 조건 및 실패 경로를 검증한다.
+- 버그 수정 시 가능한 경우 해당 버그를 재현하는 회귀 테스트를 추가한다.
+- 테스트 통과를 목적으로 검증 조건을 임의로 제거하거나 완화하지 않는다.
+- 테스트용 임시 파일과 실행 환경은 pytest Fixture를 활용하여 격리한다.
+
+### 외부 AI 에이전트 실행 제한
+
+- 일반 Unit 및 Integration 테스트에서는 실제 AI 에이전트 호출을 수행하지 않는다.
+- 외부 CLI 실행 검증에는 Mock 또는 가짜 CLI 프로세스를 우선 사용한다.
+- Live 테스트는 개발자의 명시적인 승인 없이 실행하지 않는다.
+- Live 테스트는 일반 CI 실행 대상에 포함하지 않는다.
+- 인증 정보, API Key 및 실제 사용자 데이터는 테스트 코드에 하드코딩하지 않는다.
+
+### 테스트 검증 명령어
+
+```powershell
+uv run --locked pytest
+uv run --locked pytest --cov=orchestrator --cov-report=term-missing
+```
+
+- 테스트 실패 시 원인을 분석하고 승인된 작업 범위 내에서 수정한다.
+- 테스트 결과와 검증하지 못한 항목을 작업 완료 보고에 명시한다.
+- 코드 커버리지 수치만을 높이기 위한 의미 없는 테스트를 작성하지 않는다.

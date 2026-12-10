@@ -37,6 +37,9 @@ Changelog = "https://github.com/HeaHon/AI-Orchestrator-MCP/blob/main/CHANGELOG.m
 [dependency-groups]
 dev = [
     "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.7",
 ]
 
@@ -114,3 +117,59 @@ venv = ".venv"
 
 reportMissingImports = "error"
 reportMissingTypeStubs = "warning"
+
+
+# ==================================================
+# pytest - Automated Testing
+# ==================================================
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+
+testpaths = [
+    "tests/unit",
+    "tests/integration",
+]
+
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+    "--import-mode=importlib",
+]
+
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+asyncio_default_test_loop_scope = "function"
+
+markers = [
+    "unit: Unit tests for individual components",
+    "integration: Integration tests using controlled dependencies",
+    "live: Tests requiring real external AI agents",
+    "slow: Tests with relatively long execution times",
+]
+
+
+# ==================================================
+# Coverage - Test Coverage
+# ==================================================
+
+[tool.coverage.run]
+source = ["orchestrator"]
+branch = true
+relative_files = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+precision = 2
+
+[tool.coverage.html]
+directory = "htmlcov"
+
+[tool.coverage.xml]
+output = "coverage.xml"
