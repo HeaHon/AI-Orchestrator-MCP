@@ -75,3 +75,40 @@ Headroom과 Ponytail은 Claude Code 작업에 적용한다. 세부 기준은 [CL
 - 일반적인 개발 작업에서는 해당 버전 필드를 임의로 변경하지 않는다.
 - Python 의존성 추가 및 변경은 uv 명령어를 사용하며 `uv.lock`을 직접 편집하지 않는다.
 - 의존성 변경 후 `uv lock --check`를 실행하여 Lock 파일의 유효성을 검증한다.
+
+## Python Code Quality
+
+### 코드 스타일 및 정적 분석
+
+- Python 코드는 Python 3.12 기준으로 작성한다.
+- 코드 스타일 및 Lint 검사는 Ruff를 사용한다.
+- 코드 포맷팅은 Ruff Formatter를 사용한다.
+- 정적 타입 검사는 Pyright strict 모드를 사용한다.
+- 도구별 설정의 단일 기준 문서는 `pyproject.toml`이다.
+- 함수 및 메서드의 매개변수와 반환값에 타입 힌트를 작성한다.
+- 타입을 명확하게 표현할 수 있는 경우 불필요한 `Any` 사용을 지양한다.
+- 검사 통과를 목적으로 타입 검사 수준이나 Lint 규칙을 임의로 완화하지 않는다.
+- `# type: ignore`, `# pyright: ignore`, `# noqa` 등의 예외 처리는 필요한 범위에 한정하고 사용 이유를 명시한다.
+
+### 코드 검증
+
+Python 코드 변경 후 다음 명령어를 실행한다.
+
+```powershell
+uv lock --check
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked pyright
+```
+
+- 코드 검증 실패 시 원인을 분석하고 작업 범위 내에서 수정한다.
+- 자동 수정 및 포맷팅은 승인된 작업 범위에 한정한다.
+- 작업 범위와 무관한 파일을 일괄 수정하지 않는다.
+- 검증을 수행하지 못했거나 실패한 경우 작업 완료 보고에 해당 사실과 원인을 명시한다.
+
+### 의존성 관리
+
+- Python 패키지 및 개발 도구는 uv를 통해 관리한다.
+- 실행용 의존성과 개발용 의존성을 구분한다.
+- `uv.lock`을 직접 편집하지 않는다.
+- 코드 검증 시 `uv run --locked`를 사용하여 의존성의 임의 변경을 방지한다.
