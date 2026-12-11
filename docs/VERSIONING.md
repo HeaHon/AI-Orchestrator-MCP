@@ -138,3 +138,45 @@ Python 패키지의 버전은 Release Please를 통해 프로젝트 버전과 �
 - `uv.lock`은 Git에서 추적하며 일반 개발 작업에서 직접 편집하지 않는다.
 - Release PR 병합 전 모든 버전 관리 파일의 버전 일치 여부와 Lock 파일 유효성을 검증한다.
 - 버전 불일치 또는 Lock 파일 검증 실패가 발생하면 문제를 해결하기 전까지 Release PR을 병합하지 않는다.
+
+## 브랜치 보호 정책 (Branch Protection)
+
+### 보호 브랜치
+
+GitHub Rulesets를 사용하여 `main` 및 `develop` 브랜치를 보호한다.
+
+- Protect Main: main 브랜치 보호
+- Protect Develop: develop 브랜치 보호
+
+### 공통 보호 규칙
+
+- 보호 브랜치에 대한 직접 Push를 금지한다.
+- 모든 변경 사항은 Pull Request를 통해 병합한다.
+- CI Gate 상태 검사를 필수로 통과해야 한다.
+- 병합 대상 브랜치의 최신 변경 사항을 반영하여 검증한다.
+- Force Push 및 보호 브랜치 삭제를 금지한다.
+- 해결되지 않은 리뷰 대화가 있는 경우 병합하지 않는다.
+- 관리자 및 AI 에이전트에 별도의 우회 권한을 부여하지 않는다.
+- 개인 연구 프로젝트 단계에서는 필수 리뷰 승인 수를 0으로 유지한다.
+
+### 브랜치 병합 정책
+
+- Feature 브랜치는 Pull Request를 통해 develop에 병합한다.
+- develop 브랜치는 Pull Request를 통해 main에 병합한다.
+- main 브랜치에는 Merge Commit 방식을 사용한다.
+- develop 브랜치에는 Merge Commit 또는 Squash Merge 방식을 허용한다.
+- Squash Merge 시 최종 커밋 메시지는 Conventional Commits 규칙을 준수한다.
+- GitFlow Finish 기능을 통한 보호 브랜치 직접 병합 및 Push를 사용하지 않는다.
+
+### Release Please 연동
+
+- Release Please는 main 브랜치를 대상으로 동작한다.
+- Release Please가 생성한 Pull Request에도 동일한 CI 검증 정책을 적용한다.
+- 자동 생성된 Release PR의 워크플로우 실행 승인이 필요한 경우 개발자가 승인한다.
+- Release PR은 개발자가 검토하고 명시적으로 병합한다.
+- 릴리스 이후 main에서 develop으로 동기화 Pull Request를 생성한다.
+- 버전 Tag 생성은 Release Please가 담당한다.
+
+### 정책 변경
+
+브랜치 보호 정책, 필수 상태 검사 및 우회 권한은 개발자의 명시적인 승인 없이 변경하지 않는다.
