@@ -191,3 +191,17 @@ uv run --locked pytest --cov=orchestrator --cov-report=term-missing
 - CI 실행 결과를 확인할 수 있는 경우 성공 및 실패 여부를 보고한다.
 - 검증하지 못한 항목과 실패 원인을 명시한다.
 - 실제로 실행하지 않은 검증을 성공한 것으로 보고하지 않는다.
+
+## Protected Branch Policy
+
+- `main` 및 `develop`은 GitHub Rulesets에 의해 보호되는 브랜치이다.
+- 보호 브랜치에 직접 Push하거나 직접 병합한 변경 사항을 Push하지 않는다.
+- 코드 변경은 승인된 Feature 또는 작업 브랜치에서 수행한다.
+- Pull Request 생성, 병합 및 원격 브랜치 삭제는 개발자의 명시적인 승인에 따라 수행한다.
+- 모든 Pull Request는 CI Gate 검증을 통과해야 한다.
+- CI 실패를 우회하기 위해 검사 규칙, 워크플로우 또는 GitHub Rulesets를 임의로 변경하지 않는다.
+- Force Push, 보호 브랜치 삭제 및 우회 권한 사용을 금지한다.
+- GitFlow Finish 기능을 사용하여 보호 브랜치에 직접 변경 사항을 반영하지 않는다.
+- Release Please가 생성한 Pull Request를 임의로 병합하거나 종료하지 않는다.
+- 릴리스 이후 main과 develop의 동기화는 Pull Request를 통해 수행한다.
+- 상세 버전 및 브랜치 관리 정책은 `docs/VERSIONING.md`를 따른다.
