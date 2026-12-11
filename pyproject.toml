@@ -41,15 +41,65 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.7",
+    "twine>=7.0.0",
 ]
+
+# ==================================================
+# Build System
+# ==================================================
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+
+# ==================================================
+# Build Exclusions
+# ==================================================
+
+[tool.hatch.build]
+exclude = [
+    "**/__pycache__",
+    "**/*.pyc",
+    "**/*.pyo",
+    "**/.env",
+    "**/.env.*",
+    "**/.pytest_cache",
+    "**/.ruff_cache",
+    "**/.coverage",
+    "**/coverage.xml",
+    "**/test-results.xml",
+]
+
+# ==================================================
+# Wheel Distribution
+# ==================================================
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/orchestrator"]
 
+
+# ==================================================
+# Source Distribution
+# ==================================================
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src/orchestrator",
+    "/tests/unit",
+    "/tests/integration",
+    "/tests/fixtures",
+    "/tests/conftest.py",
+    "/examples",
+    "/README.md",
+    "/LICENSE",
+    "/CHANGELOG.md",
+    "/pyproject.toml",
+    "/uv.lock",
+    "/version.txt",
+    "/.python-version",
+    "/.release-please-manifest.json",
+]
 
 # ==================================================
 # Ruff - Linter & Formatter

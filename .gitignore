@@ -234,3 +234,20 @@ coverage.xml
 
 # Test reports
 test-results.xml
+
+# ==================================================
+# Python Build and Distribution
+# ==================================================
+
+build/
+dist/
+*.egg-info/
+
+# ==================================================
+# Virtual Environments
+# ==================================================
+
+.venv/
+venv/
+.wheel-venv/
+.sdist-venv/

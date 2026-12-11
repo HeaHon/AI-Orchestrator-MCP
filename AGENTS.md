@@ -205,3 +205,34 @@ uv run --locked pytest --cov=orchestrator --cov-report=term-missing
 - Release Please가 생성한 Pull Request를 임의로 병합하거나 종료하지 않는다.
 - 릴리스 이후 main과 develop의 동기화는 Pull Request를 통해 수행한다.
 - 상세 버전 및 브랜치 관리 정책은 `docs/VERSIONING.md`를 따른다.
+
+## Python Package Distribution Policy
+
+### 패키지 빌드
+
+- Python 배포 패키지는 uv 및 Hatchling을 사용하여 빌드한다.
+- Wheel 및 Source Distribution(sdist)을 배포 대상으로 관리한다.
+- 패키지 빌드 설정은 `pyproject.toml`에서 관리한다.
+- 실제 구현되지 않은 CLI 또는 MCP 서버 실행 진입점을 등록하지 않는다.
+
+### 배포 파일 관리
+
+- Wheel에는 실행에 필요한 Python 패키지 및 배포 메타데이터를 포함한다.
+- sdist에는 소스 빌드 및 검증에 필요한 파일을 포함한다.
+- 배포 대상 파일은 명시적인 포함 및 제외 정책으로 관리한다.
+- 인증 정보, 환경 변수 파일, 가상 환경, 캐시, IDE 설정 및 AI 분석 결과물을 배포 패키지에 포함하지 않는다.
+- `dist/`, `build/` 및 배포 검증용 가상 환경은 Git에 커밋하지 않는다.
+
+### 패키지 검증
+
+- 패키지 구성 변경 시 `uv build`를 실행하여 빌드를 검증한다.
+- `twine check --strict dist/*`를 통해 배포 메타데이터를 검증한다.
+- Wheel 및 sdist의 독립 가상 환경 설치를 검증한다.
+- 설치된 패키지의 Import 및 버전 정보가 정상인지 확인한다.
+- 검증하지 않은 결과를 성공으로 보고하지 않는다.
+
+### 배포 권한
+
+- 버전 정보는 Release Please의 관리 정책을 따른다.
+- 개발자의 명시적인 승인 없이 GitHub Release 또는 외부 패키지 저장소에 배포하지 않는다.
+- 실제 AI 에이전트 호출은 패키지 빌드 및 설치 검증 과정에서 수행하지 않는다.
