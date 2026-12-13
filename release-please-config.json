@@ -76,6 +76,11 @@
           "type": "style",
           "section": "Styles",
           "hidden": true
+        },
+        {
+          "type": "merge",
+          "section": "Merges",
+          "hidden": true
         }
       ]
     }
