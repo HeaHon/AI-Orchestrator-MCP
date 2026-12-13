@@ -162,6 +162,9 @@ jobs:
       - name: Install Dependencies
         run: uv sync --locked
 
+      - name: Verify Source Version Consistency
+        run: uv run --locked pytest tests/unit/test_version.py -v  
+
       # --------------------------------------------------
       # 6. Read package version
       # --------------------------------------------------
@@ -203,7 +206,7 @@ jobs:
       # --------------------------------------------------
 
       - name: Validate Package Metadata
-        run: uv run --locked twine check --strict dist/*
+        run: uv run --locked twine check --strict dist/*.whl dist/*.tar.gz
 
       # --------------------------------------------------
       # 9. Verify generated distribution files
@@ -246,6 +249,103 @@ jobs:
 
           ls -lh dist/
 
+      - name: Validate Distribution Contents
+        shell: bash
+        env:
+          PACKAGE_VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          uv run --locked python -m scripts.verify_distribution \
+            --dist dist \
+            --version "$PACKAGE_VERSION"
+
+      - name: Verify Wheel Installation
+        shell: bash
+        env:
+          PACKAGE_VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          uv venv \
+            --python "$PYTHON_VERSION" \
+            .wheel-venv
+
+          uv pip install \
+            --python .wheel-venv/bin/python \
+            dist/*.whl
+
+          PYTHON_EXECUTABLE="$GITHUB_WORKSPACE/.wheel-venv/bin/python"
+
+          cd "$RUNNER_TEMP"
+
+          "$PYTHON_EXECUTABLE" -I -c '
+          import os
+          import orchestrator
+          import orchestrator.adapters
+          import orchestrator.core
+          import orchestrator.models
+          from importlib.metadata import version
+
+          actual = version("ai-orchestrator-mcp")
+          expected = os.environ["PACKAGE_VERSION"]
+
+          if actual != expected:
+              raise SystemExit(
+                  f"Version mismatch: {actual} != {expected}"
+              )
+
+          print(f"Wheel version: {actual}")
+          print(f"Package location: {orchestrator.__file__}")
+          print("Wheel installation verified.")
+          '
+
+      - name: Verify sdist Installation
+        shell: bash
+        env:
+          PACKAGE_VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          uv venv \
+            --python "$PYTHON_VERSION" \
+            .sdist-venv
+
+          uv pip install \
+            --python .sdist-venv/bin/python \
+            dist/*.tar.gz
+
+          PYTHON_EXECUTABLE="$GITHUB_WORKSPACE/.sdist-venv/bin/python"
+
+          cd "$RUNNER_TEMP"
+
+          "$PYTHON_EXECUTABLE" -I -c '
+          import os
+          import orchestrator
+          import orchestrator.adapters
+          import orchestrator.core
+          import orchestrator.models
+          from importlib.metadata import version
+
+          actual = version("ai-orchestrator-mcp")
+          expected = os.environ["PACKAGE_VERSION"]
+
+          if actual != expected:
+              raise SystemExit(
+                  f"Version mismatch: {actual} != {expected}"
+              )
+
+          print(f"sdist version: {actual}")
+          print(f"Package location: {orchestrator.__file__}")
+          print("sdist installation verified.")
+          '
+
+      - name: Verify Distribution Checksums
+        shell: bash
+        working-directory: dist
+        run: |
+          set -euo pipefail
+
+          sha256sum --check --strict SHA256SUMS.txt
+
       # --------------------------------------------------
       # 10. Upload distribution artifacts
       # --------------------------------------------------
@@ -257,6 +357,7 @@ jobs:
           path: |
             dist/*.whl
             dist/*.tar.gz
+            dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
 
@@ -273,15 +374,28 @@ jobs:
           COMMIT_SHA: ${{ steps.source.outputs.commit_sha }}
         run: |
           {
-            echo "## CD Build Summary"
+            echo "## CD Distribution Validation Summary"
             echo ""
             echo "| Item | Result |"
             echo "| --- | --- |"
             echo "| Mode | $INPUT_MODE |"
             echo "| Version | $PACKAGE_VERSION |"
             echo "| Commit | $COMMIT_SHA |"
+            echo "| Dependency Lock | Passed |"
+            echo "| Source Version Consistency | Passed |"
             echo "| Package Build | Passed |"
-            echo "| Metadata Check | Passed |"
+            echo "| Twine Metadata Check | Passed |"
+            echo "| Distribution File Check | Passed |"
+            echo "| Distribution Contents | Passed |"
+            echo "| Wheel Installation | Passed |"
+            echo "| sdist Installation | Passed |"
+            echo "| SHA-256 Checksums | Passed |"
             echo "| Artifact Upload | Passed |"
             echo "| Release Upload | Not configured |"
+            echo ""
+            echo "### Distribution Checksums"
+            echo ""
+            echo '```text'
+            cat dist/SHA256SUMS.txt
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
