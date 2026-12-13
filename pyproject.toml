@@ -109,7 +109,7 @@ include = [
 target-version = "py312"
 line-length = 100
 indent-width = 4
-src = ["src", "tests"]
+src = ["src", "tests", "scripts"]
 
 [tool.ruff.lint]
 select = [
@@ -153,6 +153,7 @@ include = [
     "src",
     "tests",
     "examples",
+    "scripts",
 ]
 
 exclude = [
@@ -184,6 +185,7 @@ testpaths = [
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
+pythonpath = ["."]
 
 addopts = [
     "-ra",
