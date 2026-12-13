@@ -180,3 +180,22 @@ GitHub Rulesets를 사용하여 `main` 및 `develop` 브랜치를 보호한다.
 ### 정책 변경
 
 브랜치 보호 정책, 필수 상태 검사 및 우회 권한은 개발자의 명시적인 승인 없이 변경하지 않는다.
+
+### Merge Commit Convention
+
+브랜치 간 병합 작업의 목적과 반영된 변경 사항을 명확하게 식별하기 위해 프로젝트 전용 `merge` 커밋 타입을 사용한다.
+
+커밋 메시지 형식:
+
+`merge(<scope>): <description>`
+
+- Develop → Main 병합은 `merge` 타입을 사용한다.
+- Main → Develop 동기화는 `merge(sync)` 타입을 사용한다.
+- Feature → Develop Squash Merge는 기존 Conventional Commits 규칙을 유지한다.
+- Scope는 병합되는 작업의 주요 영역을 기준으로 지정한다.
+- 제목에는 병합된 작업의 핵심 내용을 작성한다.
+- 본문에는 주요 변경 사항을 요약한다.
+- `merge` 타입은 독립적인 기능 변경이나 버전 증가를 목적으로 사용하지 않는다.
+- `merge` 타입은 CHANGELOG 표시 대상에서 제외한다.
+- Release Please가 생성한 Release PR의 커밋 메시지는 임의로 변경하지 않는다.
+- 병합 커밋에 포함된 기존 Conventional Commit은 그대로 보존한다.
