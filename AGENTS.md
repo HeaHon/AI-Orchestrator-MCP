@@ -75,3 +75,164 @@ Headroom과 Ponytail은 Claude Code 작업에 적용한다. 세부 기준은 [CL
 - 일반적인 개발 작업에서는 해당 버전 필드를 임의로 변경하지 않는다.
 - Python 의존성 추가 및 변경은 uv 명령어를 사용하며 `uv.lock`을 직접 편집하지 않는다.
 - 의존성 변경 후 `uv lock --check`를 실행하여 Lock 파일의 유효성을 검증한다.
+
+## Python Code Quality
+
+### 코드 스타일 및 정적 분석
+
+- Python 코드는 Python 3.12 기준으로 작성한다.
+- 코드 스타일 및 Lint 검사는 Ruff를 사용한다.
+- 코드 포맷팅은 Ruff Formatter를 사용한다.
+- 정적 타입 검사는 Pyright strict 모드를 사용한다.
+- 도구별 설정의 단일 기준 문서는 `pyproject.toml`이다.
+- 함수 및 메서드의 매개변수와 반환값에 타입 힌트를 작성한다.
+- 타입을 명확하게 표현할 수 있는 경우 불필요한 `Any` 사용을 지양한다.
+- 검사 통과를 목적으로 타입 검사 수준이나 Lint 규칙을 임의로 완화하지 않는다.
+- `# type: ignore`, `# pyright: ignore`, `# noqa` 등의 예외 처리는 필요한 범위에 한정하고 사용 이유를 명시한다.
+
+### 코드 검증
+
+Python 코드 변경 후 다음 명령어를 실행한다.
+
+```powershell
+uv lock --check
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked pyright
+```
+
+- 코드 검증 실패 시 원인을 분석하고 작업 범위 내에서 수정한다.
+- 자동 수정 및 포맷팅은 승인된 작업 범위에 한정한다.
+- 작업 범위와 무관한 파일을 일괄 수정하지 않는다.
+- 검증을 수행하지 못했거나 실패한 경우 작업 완료 보고에 해당 사실과 원인을 명시한다.
+
+### 의존성 관리
+
+- Python 패키지 및 개발 도구는 uv를 통해 관리한다.
+- 실행용 의존성과 개발용 의존성을 구분한다.
+- `uv.lock`을 직접 편집하지 않는다.
+- 코드 검증 시 `uv run --locked`를 사용하여 의존성의 임의 변경을 방지한다.
+
+## Python Testing Policy
+
+### 테스트 도구
+
+- Python 자동화 테스트는 pytest를 사용한다.
+- 비동기 테스트는 pytest-asyncio를 사용한다.
+- 코드 커버리지 측정은 pytest-cov를 사용한다.
+- 테스트 도구 설정은 `pyproject.toml`에서 통합 관리한다.
+
+### 테스트 분류
+
+- `tests/unit/`: 개별 함수, 클래스 및 데이터 모델 검증
+- `tests/integration/`: 모듈 연동 및 통제된 외부 프로세스 실행 검증
+- `tests/live/`: 실제 Codex 및 Claude Code CLI 실행 검증
+- `tests/fixtures/`: 테스트용 데이터 및 가짜 외부 실행 환경
+
+### 테스트 작성 규칙
+
+- 테스트 파일과 함수 이름은 `test_`로 시작한다.
+- 테스트 유형에 적절한 pytest Marker를 지정한다.
+- 테스트는 가능한 한 독립적이고 재현 가능하게 작성한다.
+- 정상 동작뿐 아니라 예외, 경계 조건 및 실패 경로를 검증한다.
+- 버그 수정 시 가능한 경우 해당 버그를 재현하는 회귀 테스트를 추가한다.
+- 테스트 통과를 목적으로 검증 조건을 임의로 제거하거나 완화하지 않는다.
+- 테스트용 임시 파일과 실행 환경은 pytest Fixture를 활용하여 격리한다.
+
+### 외부 AI 에이전트 실행 제한
+
+- 일반 Unit 및 Integration 테스트에서는 실제 AI 에이전트 호출을 수행하지 않는다.
+- 외부 CLI 실행 검증에는 Mock 또는 가짜 CLI 프로세스를 우선 사용한다.
+- Live 테스트는 개발자의 명시적인 승인 없이 실행하지 않는다.
+- Live 테스트는 일반 CI 실행 대상에 포함하지 않는다.
+- 인증 정보, API Key 및 실제 사용자 데이터는 테스트 코드에 하드코딩하지 않는다.
+
+### 테스트 검증 명령어
+
+```powershell
+uv run --locked pytest
+uv run --locked pytest --cov=orchestrator --cov-report=term-missing
+```
+
+- 테스트 실패 시 원인을 분석하고 승인된 작업 범위 내에서 수정한다.
+- 테스트 결과와 검증하지 못한 항목을 작업 완료 보고에 명시한다.
+- 코드 커버리지 수치만을 높이기 위한 의미 없는 테스트를 작성하지 않는다.
+
+## Continuous Integration Policy
+
+### CI 구성
+
+- GitHub Actions를 프로젝트의 공식 CI 환경으로 사용한다.
+- CI 워크플로우는 `.github/workflows/ci.yml`에서 관리한다.
+- 코드 품질 검사, 자동화 테스트, 패키지 빌드를 독립적인 Job으로 실행한다.
+- 모든 필수 검증 결과는 CI Gate를 통해 종합한다.
+- 자동화 테스트는 Ubuntu 및 Windows 환경에서 실행한다.
+
+### CI 검증 규칙
+
+- 코드 변경 후 CI에서 사용하는 검증 명령어를 로컬에서도 실행한다.
+- Ruff Lint, Ruff Format, Pyright, pytest 및 패키지 빌드 검증을 수행한다.
+- CI에서는 소스 코드 및 의존성 파일을 자동 수정하지 않는다.
+- 일반 CI에서는 실제 AI 에이전트 호출 및 Live 테스트를 실행하지 않는다.
+- 테스트 실패 또는 빌드 실패를 숨기기 위해 `continue-on-error` 등의 설정을 임의로 추가하지 않는다.
+- CI 실패를 회피하기 위해 테스트, 검사 규칙 또는 필수 검증 Job을 제거하지 않는다.
+
+### 워크플로우 관리
+
+- CI 워크플로우 변경은 승인된 작업 범위 내에서 수행한다.
+- CI 워크플로우에는 필요한 최소 권한만 부여한다.
+- 인증 정보 및 Secret을 소스 코드나 실행 로그에 노출하지 않는다.
+- CI와 Release Please의 역할 및 권한을 분리한다.
+- 브랜치 보호 정책과 필수 상태 검사 설정을 임의로 변경하지 않는다.
+
+### 검증 결과 보고
+
+- 변경 사항에 대한 로컬 검증 결과를 보고한다.
+- CI 실행 결과를 확인할 수 있는 경우 성공 및 실패 여부를 보고한다.
+- 검증하지 못한 항목과 실패 원인을 명시한다.
+- 실제로 실행하지 않은 검증을 성공한 것으로 보고하지 않는다.
+
+## Protected Branch Policy
+
+- `main` 및 `develop`은 GitHub Rulesets에 의해 보호되는 브랜치이다.
+- 보호 브랜치에 직접 Push하거나 직접 병합한 변경 사항을 Push하지 않는다.
+- 코드 변경은 승인된 Feature 또는 작업 브랜치에서 수행한다.
+- Pull Request 생성, 병합 및 원격 브랜치 삭제는 개발자의 명시적인 승인에 따라 수행한다.
+- 모든 Pull Request는 CI Gate 검증을 통과해야 한다.
+- CI 실패를 우회하기 위해 검사 규칙, 워크플로우 또는 GitHub Rulesets를 임의로 변경하지 않는다.
+- Force Push, 보호 브랜치 삭제 및 우회 권한 사용을 금지한다.
+- GitFlow Finish 기능을 사용하여 보호 브랜치에 직접 변경 사항을 반영하지 않는다.
+- Release Please가 생성한 Pull Request를 임의로 병합하거나 종료하지 않는다.
+- 릴리스 이후 main과 develop의 동기화는 Pull Request를 통해 수행한다.
+- 상세 버전 및 브랜치 관리 정책은 `docs/VERSIONING.md`를 따른다.
+
+## Python Package Distribution Policy
+
+### 패키지 빌드
+
+- Python 배포 패키지는 uv 및 Hatchling을 사용하여 빌드한다.
+- Wheel 및 Source Distribution(sdist)을 배포 대상으로 관리한다.
+- 패키지 빌드 설정은 `pyproject.toml`에서 관리한다.
+- 실제 구현되지 않은 CLI 또는 MCP 서버 실행 진입점을 등록하지 않는다.
+
+### 배포 파일 관리
+
+- Wheel에는 실행에 필요한 Python 패키지 및 배포 메타데이터를 포함한다.
+- sdist에는 소스 빌드 및 검증에 필요한 파일을 포함한다.
+- 배포 대상 파일은 명시적인 포함 및 제외 정책으로 관리한다.
+- 인증 정보, 환경 변수 파일, 가상 환경, 캐시, IDE 설정 및 AI 분석 결과물을 배포 패키지에 포함하지 않는다.
+- `dist/`, `build/` 및 배포 검증용 가상 환경은 Git에 커밋하지 않는다.
+
+### 패키지 검증
+
+- 패키지 구성 변경 시 `uv build`를 실행하여 빌드를 검증한다.
+- `twine check --strict dist/*`를 통해 배포 메타데이터를 검증한다.
+- Wheel 및 sdist의 독립 가상 환경 설치를 검증한다.
+- 설치된 패키지의 Import 및 버전 정보가 정상인지 확인한다.
+- 검증하지 않은 결과를 성공으로 보고하지 않는다.
+
+### 배포 권한
+
+- 버전 정보는 Release Please의 관리 정책을 따른다.
+- 개발자의 명시적인 승인 없이 GitHub Release 또는 외부 패키지 저장소에 배포하지 않는다.
+- 실제 AI 에이전트 호출은 패키지 빌드 및 설치 검증 과정에서 수행하지 않는다.

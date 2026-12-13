@@ -17,25 +17,203 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+
 jobs:
-  environment-check:
-    name: Environment Check
+
+  # ==================================================
+  # 1. Code Quality
+  # ==================================================
+
+  quality:
+    name: Code Quality
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v6
 
-      - name: Check Runner Environment
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Verify Dependency Lock
+        run: uv lock --check
+
+      - name: Install Dependencies
+        run: uv sync --locked
+
+      - name: Ruff Lint
+        run: uv run --locked ruff check .
+
+      - name: Ruff Format
+        run: uv run --locked ruff format --check .
+
+      - name: Pyright Type Check
+        run: uv run --locked pyright
+
+
+  # ==================================================
+  # 2. Automated Tests
+  # ==================================================
+
+  test:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Install Dependencies
+        run: uv sync --locked
+
+      - name: Run Automated Tests
+        run: >
+          uv run --locked pytest
+          tests/unit tests/integration
+          -m "not live"
+          -v
+          --cov
+          --cov-report=term-missing
+          --cov-report=xml
+          --cov-report=html
+          --junitxml=test-results.xml
+
+      - name: Upload Test Results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.os }}
+          path: test-results.xml
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload Coverage Reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.os }}
+          path: |
+            coverage.xml
+            htmlcov/
+          if-no-files-found: warn
+          retention-days: 14
+
+
+  # ==================================================
+  # 3. Package Build
+  # ==================================================
+
+  build:
+    name: Package Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Verify Dependency Lock
+        run: uv lock --check
+
+      - name: Build Package
+        run: uv build
+
+      - name: Verify Wheel Installation
+        shell: bash
         run: |
-          echo "GitHub Actions is running!"
-          echo "Repository: $GITHUB_REPOSITORY"
-          echo "Branch: $GITHUB_REF_NAME"
-          echo "Commit: $GITHUB_SHA"
-          echo "Runner OS: $RUNNER_OS"
+          uv venv --python "${PYTHON_VERSION}" .wheel-venv
 
-      - name: List Project Files
-        run: ls -la
+          uv pip install \
+            --python .wheel-venv/bin/python \
+            dist/*.whl
 
-      - name: Complete
-        run: echo "Environment check completed successfully."
+          cd "$RUNNER_TEMP"
+
+          "$GITHUB_WORKSPACE/.wheel-venv/bin/python" -c \
+            "import orchestrator; import orchestrator.core; import orchestrator.adapters; import orchestrator.models; print('Wheel installation verified successfully.')"
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-package
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+
+  # ==================================================
+  # 4. CI Gate
+  # ==================================================
+
+  ci-gate:
+    name: CI Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    needs:
+      - quality
+      - test
+      - build
+
+    if: ${{ always() }}
+
+    steps:
+      - name: Verify All CI Jobs
+        env:
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+
+        run: |
+          echo "Code Quality: $QUALITY_RESULT"
+          echo "Automated Tests: $TEST_RESULT"
+          echo "Package Build: $BUILD_RESULT"
+
+          if [[ "$QUALITY_RESULT" != "success" ||
+                "$TEST_RESULT" != "success" ||
+                "$BUILD_RESULT" != "success" ]]; then
+            echo "CI verification failed."
+            exit 1
+          fi
+
+          echo "All CI checks passed successfully."

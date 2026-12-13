@@ -221,3 +221,33 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Test and coverage artifacts
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# CI verification environment
+.wheel-venv/
+
+# Test reports
+test-results.xml
+
+# ==================================================
+# Python Build and Distribution
+# ==================================================
+
+build/
+dist/
+*.egg-info/
+
+# ==================================================
+# Virtual Environments
+# ==================================================
+
+.venv/
+venv/
+.wheel-venv/
+.sdist-venv/
