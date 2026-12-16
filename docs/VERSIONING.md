@@ -2,8 +2,8 @@
 
 이 문서는 AI-Orchestrator-MCP의 버전 관리 및 릴리스 정책 기준이다. 팀원과 AI 에이전트는 이 기준에 따라 변경을 기록하고, 개발자는 제안된 버전과 포함 범위를 검토한다.
 
-- **기록 기준일** · 2026-12-11 (초기 정책 기준)
-- **설정 상태** · CI/CD와 Release Please 정책을 정의한다. GitHub에서 실행된 결과와 원격 릴리스 이력은 별도로 확인한다. [기본 CI](../.github/workflows/ci.yml), [Release Please 워크플로](../.github/workflows/release-please.yml)
+- **기록 기준일** · 2026-12-11 (초기 정책), 2026-12-17 (9-10 정책 갱신)
+- **설정 상태** · CI/CD, Release Please, Branch Policy 및 자동 동기화 정책을 정의한다. GitHub에서 실행된 결과와 원격 릴리스 이력은 별도로 확인한다. [기본 CI](../.github/workflows/ci.yml), [Release Please 워크플로](../.github/workflows/release-please.yml)
 - **초기 버전** · `0.0.0`은 매니페스트에 설정한 초기 기준 버전이며, 첫 기능 릴리스의 목표 버전은 `0.1.0`이다. [Release Please 매니페스트](../.release-please-manifest.json)
 
 ## 1. 버전과 태그
@@ -88,8 +88,9 @@ BREAKING CHANGE: 기존 agents 설정 키를 workers로 바꿔야 한다.
 | --- | --- |
 | `feature/*` | `develop`에서 분기해 기능을 구현하고 `develop`으로 PR을 연다. |
 | `develop` | 기능 변경을 통합한다. 릴리스할 변경은 `main`으로 PR을 연다. |
-| `release/*` | 필요할 때 `develop`에서 분기해 릴리스 후보를 안정화한다. `main`에 반영한 안정화 수정은 `develop`에도 동기화한다. |
+| `release/*` | 필요할 때 `develop`에서 분기해 릴리스 후보를 안정화한다. `develop`으로 PR을 열어 통합하며 `main`으로 직접 PR을 열지 않는다. |
 | `hotfix/*` | 긴급 수정은 `main`에서 분기해 `main`으로 PR을 연다. 수정 내용은 `develop`에도 동기화한다. |
+| `sync/release-vX.Y.Z` | GitHub App이 릴리스 커밋을 develop에 통합하기 위해 생성하는 전용 브랜치다. |
 | `main` | 릴리스 대상 브랜치다. 개발 변경을 반영하고 Release Please가 생성한 릴리스 PR을 병합한다. |
 
 GitFlow는 브랜치와 변경사항의 통합을 관리한다. `develop → main`에는 **Merge Commit**을 사용해 개별 Conventional Commits를 보존한다. GitHub PR에서는 **Create a merge commit**을 선택한다. Fork 클라이언트의 GitFlow를 사용할 때는 태그를 자동 생성하는 `Release Finish`와 `Hotfix Finish` 동작을 피하고 PR로 병합한다. [GitFlow 원문](https://nvie.com/posts/a-successful-git-branching-model/), [GitHub PR 병합 방식](https://docs.github.com/en/pull-requests/reference/pull-request-merges)
@@ -109,7 +110,7 @@ GitHub Rulesets를 사용하여 `main` 및 `develop` 브랜치를 보호한다.
 
 - 보호 브랜치에 대한 직접 Push를 금지한다.
 - 모든 변경 사항은 Pull Request를 통해 병합한다.
-- CI Gate 상태 검사를 필수로 통과해야 한다.
+- CI Gate와 Branch Policy 상태 검사를 필수로 통과해야 한다.
 - 병합 대상 브랜치의 최신 변경 사항을 반영하여 검증한다.
 - Force Push 및 보호 브랜치 삭제를 금지한다.
 - 해결되지 않은 리뷰 대화가 있는 경우 병합하지 않는다.
@@ -118,21 +119,29 @@ GitHub Rulesets를 사용하여 `main` 및 `develop` 브랜치를 보호한다.
 
 ### 브랜치 병합 정책
 
-- Feature 브랜치는 Pull Request를 통해 develop에 병합한다.
-- develop 브랜치는 Pull Request를 통해 main에 병합한다.
-- main 브랜치에는 Merge Commit 방식을 사용한다.
-- develop 브랜치에는 Merge Commit 또는 Squash Merge 방식을 허용한다.
-- Squash Merge 시 최종 커밋 메시지는 Conventional Commits 규칙을 준수한다.
-- GitFlow Finish 기능을 통한 보호 브랜치 직접 병합 및 Push를 사용하지 않는다.
+| 출발 브랜치 | 대상 | 병합 방식 및 조건 |
+|---|---|---|
+| `develop` | `main` | 수동 Merge Commit |
+| `hotfix/*` | `main` | 수동 Merge Commit |
+| Release Please 전용 브랜치 | `main` | 허용된 Bot 작성자, 개발자 수동 Merge Commit |
+| `feature/*`, `release/*`, `hotfix/*` | `develop` | 수동 Squash 또는 Merge Commit |
+| `main` | `develop` | 수동 Merge Commit (복구 등) |
+| `sync/release-vX.Y.Z` | `develop` | 등록된 App Bot 작성자, Merge Commit 자동 병합 요청 |
+
+그 외 조합과 외부 저장소 PR은 Branch Policy에서 차단한다. Release Please 브랜치는 `release-please--branches--main` 또는 `release-please--branches--main--components--AI-Orchestrator-MCP`이며 작성자는 기존 `github-actions[bot]` 또는 `DEV_AUTOMATION_BOT_LOGIN`이다. Sync PR은 등록된 App Bot만 허용한다.
+
+Branch Policy는 PR의 병합 가능 여부를 검사하며 PR 생성 자체를 금지하지 않는다. `pull_request` 기반 검사이므로 PR에서 검사 코드를 변경할 수 있고 작성자 검사는 모든 커밋의 작성자를 보증하지 않는다. 신뢰된 개발자 중심의 운영 정책이다.
+
+Squash Merge의 최종 메시지는 Conventional Commits를 따른다. 릴리스 이력을 보존해야 하는 동기화 및 복구 PR에는 Squash/Rebase를 사용하지 않는다. GitFlow Finish로 보호 브랜치에 직접 Push하지 않는다.
 
 ### Release Please 연동
 
-- Release Please는 main 브랜치를 대상으로 동작한다.
-- Release Please가 생성한 Pull Request에도 동일한 CI 검증 정책을 적용한다.
-- 자동 생성된 Release PR의 워크플로우 실행 승인이 필요한 경우 개발자가 승인한다.
-- Release PR은 개발자가 검토하고 명시적으로 병합한다.
-- 릴리스 이후 main에서 develop으로 동기화 Pull Request를 생성한다.
-- 버전 Tag 생성은 Release Please가 담당한다.
+- Release Please는 main에서 GitHub App 설치 토큰으로 실행한다. 기존 Bot PR은 전환 호환성을 위해 허용한다.
+- Release PR은 Branch Policy와 CI Gate를 통과한 후 개발자가 직접 병합한다.
+- 실제 릴리스 생성 및 CD 성공 후 Sync Develop을 호출한다. 자동 병합은 Sync PR에만 요청한다.
+- 저장소의 Allow auto-merge 설정은 전역 설정이므로 다른 PR의 자동 병합을 기술적으로 금지하는 것은 아니다. 운영 정책으로 제한한다.
+- GitHub App에 보호 브랜치 우회 권한을 부여하지 않는다.
+- 선택적 Protect Sync Branches Ruleset은 강제 Push 방지용이며 일반 Push까지 차단하지 않는다. 실제 설정은 원격에서 확인한다.
 
 ### 정책 변경
 
@@ -165,11 +174,12 @@ GitHub Rulesets를 사용하여 `main` 및 `develop` 브랜치를 보호한다.
 | `develop` | 브랜치 푸시(병합으로 발생한 푸시 포함), `develop` 대상 PR | 실행 안 함 |
 | `release/*` | `main` 또는 `develop` 대상 PR의 소스일 때 | 실행 안 함 |
 | `hotfix/*` | `main` 또는 `develop` 대상 PR의 소스일 때 | 실행 안 함 |
+| `sync/release-vX.Y.Z` | develop 대상 PR | 실행 안 함 |
 | `main` | 브랜치 푸시(병합으로 발생한 푸시 포함), `main` 대상 PR | `main` 푸시 |
 
 기본 CI의 `pull_request.branches` 필터는 PR의 대상 브랜치를 기준으로 한다. 작업 브랜치에 푸시한 변경은 `main` 또는 `develop` 대상 PR에 반영될 때 PR CI에서 확인한다. 기본 CI와 Release Please는 `workflow_dispatch`로 수동 실행할 수 있으며, Release Please의 릴리스 대상 브랜치는 `main`이다. CI는 코드 품질, 테스트 및 패키지 빌드를 검증한다. CD의 상세 정책은 [DEPLOYMENT.md](DEPLOYMENT.md)를 따른다. [GitHub Actions 워크플로우 이벤트](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
 
-자동 생성된 릴리스 PR에서도 CI 결과를 확인한다. `GITHUB_TOKEN`으로 생성·갱신한 PR의 CI 실행에 별도 워크플로우 실행 승인이 필요한 경우, 권한이 있는 팀원이 실행을 승인한 뒤 결과를 확인한다. 워크플로우 실행 승인은 릴리스 PR 승인과 별개다. [GitHub Actions 워크플로우 트리거](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow)
+GitHub App 설치 토큰을 사용하여 자동 생성 PR의 후속 CI와 Branch Policy 실행을 유도한다. 기존 GITHUB_TOKEN 생성 PR은 실행 승인이 필요할 수 있다. 워크플로우 실행 승인과 릴리스 PR 병합 승인은 별개이며 실제 실행 결과를 확인한다.
 
 ## 7. 릴리스 및 배포 연동 정책
 
@@ -194,7 +204,7 @@ GitHub Release가 생성되었더라도 CD 배포가 완료되지 않았을 수 
 
 ### 릴리스 테스트
 
-실제 릴리스 생성 및 배포 실패 검증은 별도의 Sandbox 저장소에서 수행하는 것을 권장한다.
+Sandbox는 원격 통합 검증용으로 사용할 수 있으나 9-9 단계는 비공개 저장소 기능 제한으로 생략한다. 정적 검사와 실제 GitHub 통합 검증을 구분하고 첫 정식 릴리스에서 자동 동기화를 확인한다.
 
 운영 저장소의 버전 이력에 테스트용 릴리스를 생성하지 않는다.
 
@@ -206,7 +216,9 @@ CI/CD 구조, 패키지 배포 절차, 무결성 검증 및 실패 복구 정책
 2. 개발자가 제안 버전, 대상 변경, `CHANGELOG.md`, 버전 파일, 호환성 변경 안내와 해당 PR의 CI 결과를 확인한다.
 3. 개발자가 릴리스 PR을 승인하고 병합한다. Release Please 실행 후 GitHub Release와 `vMAJOR.MINOR.PATCH` 태그가 생성되었는지, 태그가 해당 릴리스 커밋을 가리키는지 확인한다.
 4. CD 배포 완료 및 원격 Assets 검증 결과를 확인한다.
-5. 릴리스 변경이 포함된 `main`을 `develop`으로 동기화한다. `main → develop` PR에서 버전 파일, `CHANGELOG.md`, 필요한 안정화·핫픽스 수정이 반영되는지 확인한다. 충돌이 있으면 `develop`의 진행 중인 변경과 릴리스 기록을 보존하도록 해결하고 CI를 확인한 뒤 병합한다.
+5. CD 성공 후 Sync Develop이 검증된 릴리스 SHA를 최신 develop에 병합한 `sync/release-vX.Y.Z` 브랜치를 생성하거나 검증 후 재사용한다.
+6. App Bot이 develop 대상 PR을 생성하거나 재사용하고 Merge Commit 자동 병합을 요청한다. 필수 검사 통과 후 실제 병합 여부를 확인한다.
+7. 릴리스 커밋이 develop의 조상인지, 버전 파일과 CHANGELOG가 반영되었는지 확인한다. 충돌, 오래된 브랜치, 종료된 PR은 자동 복구하지 않고 DEPLOYMENT.md의 절차를 따른다.
 
 팀원과 AI 에이전트는 변경의 성격을 커밋에 표시하고, 호환성 변경이나 버전 불일치를 PR에 기록한다. 릴리스 승인과 예외 결정은 개발자가 맡는다.
 
