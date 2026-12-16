@@ -24,12 +24,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: github.ref == 'refs/heads/main'
 
-    permissions:
-      contents: write
-      pull-requests: write
-      issues: write
+    permissions: {}
 
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
@@ -38,11 +35,21 @@ jobs:
       sha: ${{ steps.release.outputs.sha }}
 
     steps:
+      - name: Generate GitHub App Token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.DEV_AUTOMATION_APP_ID }}
+          private-key: ${{ secrets.DEV_AUTOMATION_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
       - name: Run Release Please
         id: release
         uses: googleapis/release-please-action@v4
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
