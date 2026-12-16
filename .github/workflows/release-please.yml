@@ -142,3 +142,34 @@ jobs:
       ref: ${{ needs.release-please.outputs.tag_name }}
       mode: release
       expected_commit_sha: ${{ needs.release-please.outputs.sha }}
+
+  # --------------------------------------------------
+  # 3. Build new Sync Develop
+  # --------------------------------------------------
+
+  sync-develop:
+    name: Synchronize Develop
+
+    needs:
+      - release-please
+      - publish-distribution
+
+    if: >-
+      ${{
+        needs.release-please.result == 'success' &&
+        needs.release-please.outputs.release_created == 'true' &&
+        needs.publish-distribution.result == 'success'
+      }}
+
+    permissions:
+      contents: read
+
+    uses: ./.github/workflows/sync-develop.yml
+
+    with:
+      release_tag: ${{ needs.release-please.outputs.tag_name }}
+      expected_commit_sha: ${{ needs.release-please.outputs.sha }}
+      mode: sync
+
+    secrets:
+      DEV_AUTOMATION_PRIVATE_KEY: ${{ secrets.DEV_AUTOMATION_PRIVATE_KEY }}
