@@ -60,7 +60,7 @@ jobs:
                 REASON="Hotfix integration is allowed."
                 ;;
 
-              release-please--branches--main)
+              release-please--branches--main|release-please--branches--main--components--AI-Orchestrator-MCP)
                 if [[ "$PR_AUTHOR" == "github-actions[bot]" ]]; then
                   ALLOWED=true
                   REASON="Release Please pull request is allowed."
