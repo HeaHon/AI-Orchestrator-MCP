@@ -1,4 +1,3 @@
-
 name: Release Please
 
 on:
@@ -9,24 +8,130 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+  contents: read
 
 concurrency:
   group: release-please-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  # --------------------------------------------------
+  # 1. Manage release versions and GitHub Releases
+  # --------------------------------------------------
+
   release-please:
     name: Release Please
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    if: ${{ github.ref == 'refs/heads/main' }}
+
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.release.outputs.sha }}
 
     steps:
       - name: Run Release Please
+        id: release
         uses: googleapis/release-please-action@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      - name: Validate Release Outputs
+        if: ${{ steps.release.outputs.release_created == 'true' }}
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag_name }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid release version."
+            exit 1
+          fi
+
+          if [[ "$RELEASE_TAG" != "v$RELEASE_VERSION" ]]; then
+            echo "::error::Release tag and version do not match."
+            exit 1
+          fi
+
+          if [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid release commit SHA."
+            exit 1
+          fi
+
+          echo "Release outputs verified."
+          echo "Tag: $RELEASE_TAG"
+          echo "Version: $RELEASE_VERSION"
+          echo "Commit: $RELEASE_SHA"
+
+      - name: Generate Release Please Summary
+        if: ${{ success() }}
+        shell: bash
+        env:
+          RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag_name }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          set -euo pipefail
+
+          {
+            echo "## Release Please Summary"
+            echo ""
+            echo "| Item | Result |"
+            echo "| --- | --- |"
+            echo "| Target Branch | main |"
+
+            if [[ "$RELEASE_CREATED" == "true" ]]; then
+              echo "| Release Created | Yes |"
+              echo "| Release Tag | $RELEASE_TAG |"
+              echo "| Version | $RELEASE_VERSION |"
+              echo "| Commit | $RELEASE_SHA |"
+              echo "| CD Workflow | Scheduled |"
+            else
+              echo "| Release Created | No |"
+              echo "| Release Tag | N/A |"
+              echo "| Version | N/A |"
+              echo "| Commit | N/A |"
+              echo "| CD Workflow | Skipped |"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # --------------------------------------------------
+  # 2. Build and publish the released package
+  # --------------------------------------------------
+
+  publish-distribution:
+    name: Publish Release Distribution
+
+    needs:
+      - release-please
+
+    if: >-
+      ${{
+        needs.release-please.result == 'success' &&
+        needs.release-please.outputs.release_created == 'true'
+      }}
+
+    permissions:
+      contents: write
+
+    uses: ./.github/workflows/cd.yml
+
+    with:
+      ref: ${{ needs.release-please.outputs.tag_name }}
+      mode: release
+      expected_commit_sha: ${{ needs.release-please.outputs.sha }}
