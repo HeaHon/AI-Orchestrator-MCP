@@ -1,0 +1,472 @@
+name: Sync Develop
+
+on:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: Release tag to synchronize
+        required: true
+        type: string
+
+      expected_commit_sha:
+        description: Expected release commit SHA
+        required: true
+        type: string
+
+      mode:
+        description: Synchronization mode
+        required: false
+        default: validate
+        type: string
+
+    secrets:
+      DEV_AUTOMATION_PRIVATE_KEY:
+        required: true
+
+    outputs:
+      sync_required:
+        description: Whether synchronization is required
+        value: ${{ jobs.sync-develop.outputs.sync_required }}
+
+      sync_branch:
+        description: Synchronization branch name
+        value: ${{ jobs.sync-develop.outputs.sync_branch }}
+
+      release_sha:
+        description: Verified release commit SHA
+        value: ${{ jobs.sync-develop.outputs.release_sha }}
+
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag to synchronize
+        required: true
+        type: string
+
+      expected_commit_sha:
+        description: Expected release commit SHA
+        required: true
+        type: string
+
+      mode:
+        description: Synchronization mode
+        required: true
+        default: validate
+        type: choice
+        options:
+          - validate
+          - sync
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-develop
+  cancel-in-progress: false
+
+jobs:
+  sync-develop:
+    name: Prepare Develop Synchronization
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 10
+
+    outputs:
+      sync_required: ${{ steps.check-sync.outputs.required }}
+      sync_branch: ${{ steps.release.outputs.sync_branch }}
+      release_sha: ${{ steps.release.outputs.sha }}
+
+    steps:
+      # --------------------------------------------------
+      # 1. Validate workflow inputs
+      # --------------------------------------------------
+
+      - name: Validate Inputs
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          EXPECTED_COMMIT_SHA: ${{ inputs.expected_commit_sha }}
+          SYNC_MODE: ${{ inputs.mode }}
+          WORKFLOW_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$WORKFLOW_REF" != "refs/heads/main" ]]; then
+            echo "::error::Synchronization must run from main."
+            exit 1
+          fi
+
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid release tag."
+            exit 1
+          fi
+
+          if [[ ! "$EXPECTED_COMMIT_SHA" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "::error::Invalid expected commit SHA."
+            exit 1
+          fi
+
+          if [[ "$SYNC_MODE" != "validate" &&
+                "$SYNC_MODE" != "sync" ]]; then
+            echo "::error::Invalid synchronization mode."
+            exit 1
+          fi
+
+          echo "Release tag: $RELEASE_TAG"
+          echo "Expected commit: $EXPECTED_COMMIT_SHA"
+          echo "Synchronization mode: $SYNC_MODE"
+
+      # --------------------------------------------------
+      # 2. Generate GitHub App token
+      # --------------------------------------------------
+
+      - name: Generate GitHub App Token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.DEV_AUTOMATION_APP_ID }}
+          private-key: ${{ secrets.DEV_AUTOMATION_PRIVATE_KEY }}
+          permission-contents: write
+
+      # --------------------------------------------------
+      # 3. Checkout repository
+      # --------------------------------------------------
+
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: true
+
+      # --------------------------------------------------
+      # 4. Fetch synchronization references
+      # --------------------------------------------------
+
+      - name: Fetch Repository References
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git fetch --prune --tags origin
+
+          git show-ref --verify refs/remotes/origin/main
+
+          git show-ref --verify refs/remotes/origin/develop
+
+      # --------------------------------------------------
+      # 5. Verify release tag and commit
+      # --------------------------------------------------
+
+      - name: Verify Release Commit
+        id: release
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          EXPECTED_COMMIT_SHA: ${{ inputs.expected_commit_sha }}
+        run: |
+          set -euo pipefail
+
+          RELEASE_SHA="$(
+            git rev-parse --verify --end-of-options \
+              "refs/tags/${RELEASE_TAG}^{commit}"
+          )"
+
+          if [[ "$RELEASE_SHA" != "${EXPECTED_COMMIT_SHA,,}" ]]; then
+            echo "::error::Release commit SHA mismatch."
+            exit 1
+          fi
+
+          if ! git merge-base --is-ancestor \
+            "$RELEASE_SHA" origin/main; then
+
+            echo "::error::Release commit is not contained in main."
+            exit 1
+          fi
+
+          SYNC_BRANCH="sync/release-${RELEASE_TAG}"
+
+          echo "sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
+          echo "sync_branch=$SYNC_BRANCH" >> "$GITHUB_OUTPUT"
+
+          echo "Verified release commit: $RELEASE_SHA"
+          echo "Synchronization branch: $SYNC_BRANCH"
+
+      # --------------------------------------------------
+      # 6. Verify published GitHub Release
+      # --------------------------------------------------
+
+      - name: Verify GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+
+          RELEASE_INFO="$(
+            gh release view "$RELEASE_TAG" \
+              --json tagName,isDraft,isPrerelease
+          )"
+
+          if ! jq -e --arg tag "$RELEASE_TAG" '
+            .tagName == $tag and
+            .isDraft == false and
+            .isPrerelease == false
+          ' <<< "$RELEASE_INFO" > /dev/null; then
+
+            echo "::error::Invalid published GitHub Release."
+            exit 1
+          fi
+
+          echo "Published GitHub Release verified."
+
+      # --------------------------------------------------
+      # 7. Check synchronization requirement
+      # --------------------------------------------------
+
+      - name: Check Synchronization Requirement
+        id: check-sync
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          set -euo pipefail
+
+          DEVELOP_SHA="$(git rev-parse origin/develop)"
+
+          echo "develop_sha=$DEVELOP_SHA" >> "$GITHUB_OUTPUT"
+
+          if git merge-base --is-ancestor \
+            "$RELEASE_SHA" "$DEVELOP_SHA"; then
+
+            echo "required=false" >> "$GITHUB_OUTPUT"
+            echo "Develop already contains the release commit."
+
+          else
+
+            echo "required=true" >> "$GITHUB_OUTPUT"
+            echo "Develop synchronization is required."
+
+          fi
+
+      # --------------------------------------------------
+      # 8. Configure GitHub App bot identity
+      # --------------------------------------------------
+
+      - name: Configure Git Identity
+        if: steps.check-sync.outputs.required == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          EXPECTED_BOT_LOGIN: ${{ vars.DEV_AUTOMATION_BOT_LOGIN }}
+        run: |
+          set -euo pipefail
+
+          BOT_LOGIN="${APP_SLUG}[bot]"
+
+          if [[ "$BOT_LOGIN" != "$EXPECTED_BOT_LOGIN" ]]; then
+            echo "::error::GitHub App bot login mismatch."
+            exit 1
+          fi
+
+          BOT_ID="$(
+            gh api "users/${BOT_LOGIN}" --jq '.id'
+          )"
+
+          if [[ ! "$BOT_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid GitHub App bot ID."
+            exit 1
+          fi
+
+          git config --local user.name "$BOT_LOGIN"
+
+          git config --local user.email \
+            "${BOT_ID}+${BOT_LOGIN}@users.noreply.github.com"
+
+      # --------------------------------------------------
+      # 9. Prepare synchronization branch
+      # --------------------------------------------------
+
+      - name: Prepare Synchronization Branch
+        id: prepare-sync
+        if: steps.check-sync.outputs.required == 'true'
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_SHA: ${{ steps.release.outputs.sha }}
+          DEVELOP_SHA: ${{ steps.check-sync.outputs.develop_sha }}
+          SYNC_BRANCH: ${{ steps.release.outputs.sync_branch }}
+        run: |
+          set -euo pipefail
+
+          REMOTE_SYNC_REF="refs/remotes/origin/${SYNC_BRANCH}"
+
+          if git show-ref --verify --quiet "$REMOTE_SYNC_REF"; then
+
+            echo "Existing synchronization branch detected."
+
+            EXISTING_SHA="$(git rev-parse "$REMOTE_SYNC_REF")"
+
+            if ! git merge-base --is-ancestor \
+              "$RELEASE_SHA" "$EXISTING_SHA"; then
+
+              echo "::error::Existing sync branch does not contain the release commit."
+              exit 1
+            fi
+
+            if ! git merge-base --is-ancestor \
+              "$DEVELOP_SHA" "$EXISTING_SHA"; then
+
+              echo "::error::Existing sync branch is not up to date with develop."
+              exit 1
+            fi
+
+            git switch --detach "$EXISTING_SHA"
+
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+            echo "Existing synchronization branch reused."
+
+          else
+
+            git switch -c "$SYNC_BRANCH" "$DEVELOP_SHA"
+
+            if ! git merge --no-ff --no-edit \
+              -m "merge(sync): synchronize ${RELEASE_TAG} into develop" \
+              "$RELEASE_SHA"; then
+
+              echo "::error::Release synchronization merge failed."
+
+              git diff --name-only --diff-filter=U
+
+              git merge --abort || true
+
+              exit 1
+            fi
+
+            echo "reused=false" >> "$GITHUB_OUTPUT"
+            echo "Synchronization merge completed."
+
+          fi
+
+          SYNC_SHA="$(git rev-parse HEAD)"
+
+          echo "sha=$SYNC_SHA" >> "$GITHUB_OUTPUT"
+
+      # --------------------------------------------------
+      # 10. Verify synchronization commit
+      # --------------------------------------------------
+
+      - name: Verify Synchronization Commit
+        if: steps.check-sync.outputs.required == 'true'
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ steps.release.outputs.sha }}
+          DEVELOP_SHA: ${{ steps.check-sync.outputs.develop_sha }}
+          SYNC_SHA: ${{ steps.prepare-sync.outputs.sha }}
+        run: |
+          set -euo pipefail
+
+          git merge-base --is-ancestor "$RELEASE_SHA" "$SYNC_SHA"
+
+          git merge-base --is-ancestor "$DEVELOP_SHA" "$SYNC_SHA"
+
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "::error::Synchronization working tree is not clean."
+            exit 1
+          fi
+
+          echo "Synchronization commit verified."
+
+      # --------------------------------------------------
+      # 11. Push synchronization branch
+      # --------------------------------------------------
+
+      - name: Push Synchronization Branch
+        if: >-
+          ${{
+            inputs.mode == 'sync' &&
+            steps.check-sync.outputs.required == 'true' &&
+            steps.prepare-sync.outputs.reused == 'false'
+          }}
+        shell: bash
+        env:
+          SYNC_BRANCH: ${{ steps.release.outputs.sync_branch }}
+          DEVELOP_SHA: ${{ steps.check-sync.outputs.develop_sha }}
+        run: |
+          set -euo pipefail
+
+          CURRENT_DEVELOP_SHA="$(
+            git ls-remote --exit-code origin refs/heads/develop |
+              cut -f1
+          )"
+
+          if [[ "$CURRENT_DEVELOP_SHA" != "$DEVELOP_SHA" ]]; then
+            echo "::error::Develop changed during synchronization."
+            exit 1
+          fi
+
+          EXISTING_REMOTE="$(
+            git ls-remote origin "refs/heads/${SYNC_BRANCH}"
+          )"
+
+          if [[ -n "$EXISTING_REMOTE" ]]; then
+            echo "::error::Synchronization branch was created concurrently."
+            exit 1
+          fi
+
+          git push origin "HEAD:refs/heads/${SYNC_BRANCH}"
+
+          echo "Synchronization branch pushed successfully."
+
+      # --------------------------------------------------
+      # 12. Generate synchronization summary
+      # --------------------------------------------------
+
+      - name: Generate Synchronization Summary
+        if: success()
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_SHA: ${{ steps.release.outputs.sha }}
+          DEVELOP_SHA: ${{ steps.check-sync.outputs.develop_sha }}
+          SYNC_BRANCH: ${{ steps.release.outputs.sync_branch }}
+          SYNC_REQUIRED: ${{ steps.check-sync.outputs.required }}
+          SYNC_SHA: ${{ steps.prepare-sync.outputs.sha }}
+          REUSED: ${{ steps.prepare-sync.outputs.reused }}
+          SYNC_MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+
+          RESULT="Not required"
+
+          if [[ "$SYNC_REQUIRED" == "true" ]]; then
+            if [[ "$SYNC_MODE" == "validate" ]]; then
+              RESULT="Validation completed"
+            elif [[ "$REUSED" == "true" ]]; then
+              RESULT="Existing branch reused"
+            else
+              RESULT="Synchronization branch pushed"
+            fi
+          fi
+
+          {
+            echo "## Develop Synchronization Summary"
+            echo ""
+            echo "| Item | Value |"
+            echo "| --- | --- |"
+            echo "| Release Tag | $RELEASE_TAG |"
+            echo "| Release Commit | $RELEASE_SHA |"
+            echo "| Develop Commit | $DEVELOP_SHA |"
+            echo "| Synchronization Branch | $SYNC_BRANCH |"
+            echo "| Synchronization Required | $SYNC_REQUIRED |"
+            echo "| Synchronization Commit | ${SYNC_SHA:-N/A} |"
+            echo "| Mode | $SYNC_MODE |"
+            echo "| Result | $RESULT |"
+            echo "| Pull Request | Not configured |"
+            echo "| Auto Merge | Not configured |"
+          } >> "$GITHUB_STEP_SUMMARY"
