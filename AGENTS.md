@@ -1,19 +1,19 @@
 # AI-Orchestrator-MCP 공통 개발 지침
 
-## 프로젝트 목적과 설계
+## 1. 프로젝트 목적과 설계
 
 - 여러 Git 저장소에서 Codex와 Claude Code 등 AI 에이전트의 작업을 실행하고 조율하는 Python 기반 연구 프로젝트다. 현재 구현 범위는 소스와 설정에서 확인하고, 개발 목표와 실험 계획은 [README.md](README.md)를 참고한다.
 - MCP 서버는 요청·응답을 변환하고 Orchestrator Core를 호출한다. 작업 실행, 상태, 결과, 권한 규칙은 코어에서 관리하고, 에이전트별 CLI 호출과 출력 해석은 어댑터에 둔다.
 - 각 작업에는 대상 저장소와 작업 디렉터리, 필요한 컨텍스트와 실행 권한을 명시한다. 대상 저장소의 개발 지침은 그 저장소에서 수행하는 작업에 적용한다.
 - 첫 기능 목표인 `v0.1.0`에서는 Codex·Claude Code의 CLI를 호출해 프롬프트 전달과 결과 수집을 검증한다. MCP 통합은 `v0.2.0`에서 진행한다.
 
-## 협업과 검증
+## 2. 협업과 검증
 
 - 요구사항, 변경 범위, 완료 기준을 먼저 확인한다. 기획·구현·검토를 나눌 때는 대상 경로, 검증 방법, 알려진 제약을 인계한다.
 - 기존 변경을 보존하고 관련 호출부와 테스트를 확인한다. 실행 경로를 변경했다면 성공·실패 처리와 결과를 확인하고, 외부 CLI를 사용한 실환경 검증과 테스트 대역을 사용한 검증을 구분해 기록한다.
 - 실험 결과는 작업 조건, 측정 기준, 반복 횟수와 함께 기록한다. 연구 계획과 실제 측정 결과를 구분한다.
 
-## Graphify와 소스 탐색
+## 3. Graphify와 소스 탐색
 
 - 모든 에이전트는 여러 모듈에 걸친 의존성이나 변경 영향을 조사할 때 Graphify를 선택적으로 사용한다. 대상 저장소의 그래프가 있다면 `graphify-out/GRAPH_REPORT.md`에서 개요를 확인하고 필요한 관계만 조회한다. [Graphify 공식 저장소](https://github.com/Graphify-Labs/graphify)
 - 대상 경로나 변경 범위가 명확하면 소스와 관련 테스트에서 바로 시작한다. 그래프에서 발견한 관계는 현재 소스와 호출 경로에서 확인한다.
@@ -21,62 +21,7 @@
 
 Headroom과 Ponytail은 Claude Code 작업에 적용한다. 세부 기준은 [CLAUDE.md](CLAUDE.md)를 따른다.
 
-## 버전 관리와 릴리스
-
-### 정책 참조
-
-- 버전 관리 및 릴리스 작업 전 `docs/VERSIONING.md`를 반드시 읽고 준수한다.
-- 버전 관리 정책의 단일 기준 문서(SSOT)는 `docs/VERSIONING.md`이다.
-- 버전 관리 정책과 관련하여 지침이 충돌할 경우 임의로 판단하지 않고 개발자에게 확인한다.
-
-### Git 작업 절차
-
-- 프로젝트는 GitFlow 브랜치 전략을 사용한다.
-- 일반적인 개발 작업은 `develop` 또는 `feature/*` 브랜치에서 수행한다.
-- `main` 브랜치에 직접 변경 사항을 반영하지 않는다.
-- 기존 작업 브랜치와 변경 사항을 확인한 후 작업을 시작한다.
-- 개발자의 명시적 승인 없이 Commit, Push, Merge, Rebase를 수행하지 않는다.
-- Force Push, 브랜치 삭제, 커밋 이력 변경 등 파괴적인 Git 작업은 별도의 승인을 요구한다.
-
-### 커밋 규칙
-
-- 모든 커밋 메시지는 Conventional Commits 규칙을 준수한다.
-- 커밋 유형과 Scope는 변경 사항의 실제 목적에 맞게 지정한다.
-- 커밋 제목 및 본문은 한국어로 작성할 수 있다.
-- 버전 증가를 목적으로 변경 사항의 커밋 유형을 임의로 변경하지 않는다.
-- 커밋 메시지에 `BREAKING CHANGE` 또는 `Release-As`를 추가하기 전 개발자의 승인을 받는다.
-
-### 릴리스 관리
-
-- 프로젝트의 버전 관리는 Semantic Versioning을 따른다.
-- 릴리스 자동화는 GitHub Actions와 Release Please를 사용한다.
-- GitHub Actions의 기본 CI는 `main`·`develop` 푸시와 두 브랜치 대상 PR에서 실행한다. Release Please는 `main` 푸시에서 실행하며, 릴리스 PR의 CI와 제안 버전은 개발자가 병합 전에 검토한다.
-- 다음 자동 관리 파일은 일반적인 개발 작업에서 직접 수정하지 않는다.
-  - `.release-please-manifest.json`
-  - `version.txt`
-  - `CHANGELOG.md`
-- 릴리스 설정 및 워크플로우 변경은 개발자의 승인을 받는다.
-- Git Tag 및 GitHub Release를 임의로 생성하거나 삭제하지 않는다.
-- Release PR을 임의로 병합하거나 종료하지 않는다.
-- GitFlow의 자동 태그 생성 기능과 Release Please를 중복 사용하지 않는다.
-
-## 작업 완료 보고
-
-작업 완료 시 다음 내용을 개발자에게 보고한다.
-
-- 변경된 파일 및 주요 변경 사항
-- 테스트 및 검증 결과
-- 잠재적인 문제 및 미해결 사항
-- 호환성 및 버전에 미치는 영향
-- 권장 Conventional Commit 메시지
-
-
-- `pyproject.toml`의 프로젝트 버전과 `uv.lock`의 프로젝트 자체 버전은 Release Please가 관리한다.
-- 일반적인 개발 작업에서는 해당 버전 필드를 임의로 변경하지 않는다.
-- Python 의존성 추가 및 변경은 uv 명령어를 사용하며 `uv.lock`을 직접 편집하지 않는다.
-- 의존성 변경 후 `uv lock --check`를 실행하여 Lock 파일의 유효성을 검증한다.
-
-## Python Code Quality
+## 4. Python 코드 품질 및 의존성 관리
 
 ### 코드 스타일 및 정적 분석
 
@@ -111,9 +56,10 @@ uv run --locked pyright
 - Python 패키지 및 개발 도구는 uv를 통해 관리한다.
 - 실행용 의존성과 개발용 의존성을 구분한다.
 - `uv.lock`을 직접 편집하지 않는다.
+- 의존성 변경 후 `uv lock --check`를 실행한다.
 - 코드 검증 시 `uv run --locked`를 사용하여 의존성의 임의 변경을 방지한다.
 
-## Python Testing Policy
+## 5. Python 테스트 정책
 
 ### 테스트 도구
 
@@ -158,7 +104,62 @@ uv run --locked pytest --cov=orchestrator --cov-report=term-missing
 - 테스트 결과와 검증하지 못한 항목을 작업 완료 보고에 명시한다.
 - 코드 커버리지 수치만을 높이기 위한 의미 없는 테스트를 작성하지 않는다.
 
-## Continuous Integration Policy
+## 6. 버전 관리와 Git 작업
+
+### 정책 참조
+
+- 버전 관리 및 릴리스 작업 전 `docs/VERSIONING.md`를 반드시 읽고 준수한다.
+- 버전 관리 정책의 단일 기준 문서(SSOT)는 `docs/VERSIONING.md`이다.
+- 버전 관리 정책과 관련하여 지침이 충돌할 경우 임의로 판단하지 않고 개발자에게 확인한다.
+
+### Git 작업 절차
+
+- 프로젝트는 GitFlow 브랜치 전략을 사용한다.
+- 일반적인 개발 작업은 `develop` 또는 `feature/*` 브랜치에서 수행한다.
+- `main` 브랜치에 직접 변경 사항을 반영하지 않는다.
+- 기존 작업 브랜치와 변경 사항을 확인한 후 작업을 시작한다.
+- 개발자의 명시적 승인 없이 Commit, Push, Merge, Rebase를 수행하지 않는다.
+- Force Push, 브랜치 삭제, 커밋 이력 변경 등 파괴적인 Git 작업은 별도의 승인을 요구한다.
+
+### 커밋 규칙
+
+- 모든 커밋 메시지는 Conventional Commits 규칙을 준수한다.
+- 커밋 유형과 Scope는 변경 사항의 실제 목적에 맞게 지정한다.
+- 커밋 제목 및 본문은 한국어로 작성할 수 있다.
+- 버전 증가를 목적으로 변경 사항의 커밋 유형을 임의로 변경하지 않는다.
+- 커밋 메시지에 `BREAKING CHANGE` 또는 `Release-As`를 추가하기 전 개발자의 승인을 받는다.
+
+### 릴리스 관리
+
+- 프로젝트의 버전 관리는 Semantic Versioning을 따른다.
+- 릴리스 자동화는 GitHub Actions와 Release Please를 사용한다.
+- GitHub Actions의 기본 CI는 `main`·`develop` 푸시와 두 브랜치 대상 PR에서 실행한다. Release Please는 `main` 푸시에서 실행하며, 릴리스 PR의 CI와 제안 버전은 개발자가 병합 전에 검토한다.
+- 다음 자동 관리 파일은 일반적인 개발 작업에서 직접 수정하지 않는다.
+  - `.release-please-manifest.json`
+  - `version.txt`
+  - `CHANGELOG.md`
+  - `pyproject.toml`의 프로젝트 버전
+  - `uv.lock`의 프로젝트 자체 버전
+- 릴리스 설정 및 워크플로우 변경은 개발자의 승인을 받는다.
+- Git Tag 및 GitHub Release를 임의로 생성하거나 삭제하지 않는다.
+- Release PR을 임의로 병합하거나 종료하지 않는다.
+- GitFlow의 자동 태그 생성 기능과 Release Please를 중복 사용하지 않는다.
+
+### 보호 브랜치
+
+- `main` 및 `develop`은 GitHub Rulesets에 의해 보호되는 브랜치이다.
+- 보호 브랜치에 직접 Push하거나 직접 병합한 변경 사항을 Push하지 않는다.
+- 코드 변경은 승인된 Feature 또는 작업 브랜치에서 수행한다.
+- Pull Request 생성, 병합 및 원격 브랜치 삭제는 개발자의 명시적인 승인에 따라 수행한다.
+- 모든 Pull Request는 CI Gate 검증을 통과해야 한다.
+- CI 실패를 우회하기 위해 검사 규칙, 워크플로우 또는 GitHub Rulesets를 임의로 변경하지 않는다.
+- Force Push, 보호 브랜치 삭제 및 우회 권한 사용을 금지한다.
+- GitFlow Finish 기능을 사용하여 보호 브랜치에 직접 변경 사항을 반영하지 않는다.
+- Release Please가 생성한 Pull Request를 임의로 병합하거나 종료하지 않는다.
+- 릴리스 이후 main과 develop의 동기화는 Pull Request를 통해 수행한다.
+- 상세 버전 및 브랜치 관리 정책은 `docs/VERSIONING.md`를 따른다.
+
+## 7. 지속적 통합(CI)
 
 ### CI 구성
 
@@ -192,21 +193,7 @@ uv run --locked pytest --cov=orchestrator --cov-report=term-missing
 - 검증하지 못한 항목과 실패 원인을 명시한다.
 - 실제로 실행하지 않은 검증을 성공한 것으로 보고하지 않는다.
 
-## Protected Branch Policy
-
-- `main` 및 `develop`은 GitHub Rulesets에 의해 보호되는 브랜치이다.
-- 보호 브랜치에 직접 Push하거나 직접 병합한 변경 사항을 Push하지 않는다.
-- 코드 변경은 승인된 Feature 또는 작업 브랜치에서 수행한다.
-- Pull Request 생성, 병합 및 원격 브랜치 삭제는 개발자의 명시적인 승인에 따라 수행한다.
-- 모든 Pull Request는 CI Gate 검증을 통과해야 한다.
-- CI 실패를 우회하기 위해 검사 규칙, 워크플로우 또는 GitHub Rulesets를 임의로 변경하지 않는다.
-- Force Push, 보호 브랜치 삭제 및 우회 권한 사용을 금지한다.
-- GitFlow Finish 기능을 사용하여 보호 브랜치에 직접 변경 사항을 반영하지 않는다.
-- Release Please가 생성한 Pull Request를 임의로 병합하거나 종료하지 않는다.
-- 릴리스 이후 main과 develop의 동기화는 Pull Request를 통해 수행한다.
-- 상세 버전 및 브랜치 관리 정책은 `docs/VERSIONING.md`를 따른다.
-
-## Python Package Distribution Policy
+## 8. Python 패키지 배포
 
 ### 패키지 빌드
 
@@ -226,7 +213,7 @@ uv run --locked pytest --cov=orchestrator --cov-report=term-missing
 ### 패키지 검증
 
 - 패키지 구성 변경 시 `uv build`를 실행하여 빌드를 검증한다.
-- `twine check --strict dist/*`를 통해 배포 메타데이터를 검증한다.
+- `uv run --locked twine check --strict dist/*.whl dist/*.tar.gz`를 통해 배포 메타데이터를 검증한다.
 - Wheel 및 sdist의 독립 가상 환경 설치를 검증한다.
 - 설치된 패키지의 Import 및 버전 정보가 정상인지 확인한다.
 - 검증하지 않은 결과를 성공으로 보고하지 않는다.
@@ -236,3 +223,137 @@ uv run --locked pytest --cov=orchestrator --cov-report=term-missing
 - 버전 정보는 Release Please의 관리 정책을 따른다.
 - 개발자의 명시적인 승인 없이 GitHub Release 또는 외부 패키지 저장소에 배포하지 않는다.
 - 실제 AI 에이전트 호출은 패키지 빌드 및 설치 검증 과정에서 수행하지 않는다.
+
+## 9. CI/CD 및 배포 작업 권한
+
+### 필수 참조 문서
+
+CI/CD, 버전 관리, 패키지 빌드 및 배포 관련 작업을 수행하기 전에 다음 문서를 확인한다.
+
+- `docs/VERSIONING.md`
+- `docs/DEPLOYMENT.md`
+
+문서에 정의된 프로젝트 정책과 현재 구현 상태를 함께 확인한다.
+
+정책과 구현 사이에 불일치가 존재하는 경우 이를 보고하고 임의로 정책을 변경하지 않는다.
+
+### 기본 작업 원칙
+
+- 기존 CI/CD 구조와 배포 정책을 유지한다.
+- 기존 필수 검사 및 브랜치 보호 정책을 우회하지 않는다.
+- 배포 관련 변경은 필요한 범위로 제한한다.
+- 새로운 의존성 및 인증 수단의 도입은 개발자와 협의한다.
+- 실제 실행하지 않은 검사를 성공으로 보고하지 않는다.
+- 확인되지 않은 배포 결과를 완료 상태로 기록하지 않는다.
+
+### 승인 없이 수행 가능한 작업
+
+다음 작업은 기존 개발 작업 권한 범위 내에서 수행할 수 있다.
+
+- CI/CD 워크플로우 및 설정 분석
+- 빌드 및 배포 로그 분석
+- 로컬 정적 코드 검사
+- 로컬 타입 검사
+- 로컬 단위 테스트 및 통합 테스트
+- 로컬 Python 패키지 빌드
+- 배포 패키지 메타데이터 검사
+- 배포 패키지 내부 구성 검사
+- SHA-256 체크섬 생성 및 검증
+- CI/CD 관련 문서 작성 및 수정
+- 요청받은 범위 내의 워크플로우 수정
+
+기존 Git 작업 승인 정책은 계속 적용한다.
+
+### 개발자 승인이 필요한 작업
+
+다음 작업은 개발자의 명시적인 승인 없이 수행하지 않는다.
+
+- GitHub Actions 원격 워크플로우 실행 및 재실행
+- Release Please 워크플로우 수동 실행
+- CD Release Mode 실행
+- Release PR 병합 또는 종료
+- Git Tag 생성, 수정 또는 삭제
+- GitHub Release 생성, 수정 또는 삭제
+- Release Assets 업로드, 수정 또는 삭제
+- GitHub Actions 권한 변경
+- GitHub Rulesets 및 브랜치 보호 정책 변경
+- Repository Secrets 및 인증 설정 변경
+- PAT 또는 추가 인증 수단 도입
+- 외부 패키지 저장소 배포
+- 배포 대상 및 릴리스 정책 변경
+- 테스트용 원격 저장소 생성 또는 삭제
+
+### 금지 사항
+
+다음 작업을 임의로 수행하지 않는다.
+
+- Release Please가 관리하는 버전 정보 직접 수정
+- CHANGELOG.md의 릴리스 변경 이력 임의 수정
+- Release PR 자동 병합
+- 기존 릴리스 버전 재사용
+- 기존 Release Assets 자동 덮어쓰기
+- GitHub CLI의 `--clobber` 옵션을 통한 배포 파일 덮어쓰기
+- 실패한 검사 무시 또는 비활성화
+- CI Gate 및 브랜치 보호 정책 우회
+- 배포 성공을 목적으로 검증 기준 완화
+- 인증 정보 및 환경 변수의 로그 출력
+- 민감한 정보의 저장소 또는 배포 패키지 포함
+- 운영 저장소에 테스트용 릴리스 발행
+
+### 패키지 배포 정책
+
+Python 패키지 빌드 및 배포 관련 작업에서는 다음 사항을 준수한다.
+
+- uv.lock 기반 의존성 일관성을 유지한다.
+- Wheel과 sdist의 포함 범위를 구분한다.
+- 배포 패키지에 불필요한 개발 환경 파일을 포함하지 않는다.
+- 패키지 버전과 Git Tag의 일치 여부를 확인한다.
+- 실제 빌드 대상 Commit SHA를 확인한다.
+- 독립된 Python 환경에서 설치 가능 여부를 검증한다.
+- 배포 파일의 SHA-256 무결성을 확인한다.
+- 기존 Release Assets와 내용이 충돌하면 자동 배포를 중단한다.
+
+### 실패 복구 정책
+
+CI/CD 실패 시 다음 순서로 작업한다.
+
+1. 실패한 Workflow, Job 및 Step을 식별한다.
+2. 실제 오류 로그를 확인한다.
+3. 실패 원인과 영향 범위를 분석한다.
+4. 기존 배포 파일 및 Artifact 상태를 확인한다.
+5. 필요한 수정 사항 또는 복구 방법을 제안한다.
+6. 승인된 범위 내에서 수정한다.
+7. 변경 사항을 다시 검증한다.
+8. 원격 배포 복구 작업은 개발자의 승인을 받는다.
+
+기존 릴리스가 생성되었다는 이유만으로 배포가 완료되었다고 판단하지 않는다.
+
+재빌드된 패키지의 무결성이 기존 배포 파일과 일치하지 않는 경우 자동으로 기존 파일을 삭제하거나 덮어쓰지 않는다.
+
+## 10. 작업 완료 보고
+
+작업 완료 시 다음 내용을 개발자에게 보고한다.
+
+- 변경된 파일 및 주요 변경 사항
+- 테스트 및 검증 결과
+- 잠재적인 문제 및 미해결 사항
+- 호환성 및 버전에 미치는 영향
+- 권장 Conventional Commit 메시지
+
+### CI/CD 및 배포 작업 추가 보고
+
+CI/CD 및 배포 관련 작업 완료 시 다음 사항을 보고한다.
+
+- 작업 목적
+- 변경된 파일
+- 변경된 워크플로우 및 설정
+- 수행한 검사 및 테스트
+- 실제 검사 결과
+- 수행하지 못한 검사
+- 발견된 오류 및 제한 사항
+- 버전 관리에 미치는 영향
+- 배포에 미치는 영향
+- 추가 승인 또는 후속 작업 필요 여부
+- 권장 Conventional Commit 메시지
+
+실제 원격 워크플로우를 실행하지 않은 경우 로컬 검증 결과와 원격 검증 필요 사항을 명확하게 구분한다.
