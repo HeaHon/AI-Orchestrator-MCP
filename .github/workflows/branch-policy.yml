@@ -46,7 +46,7 @@ jobs:
           echo "Target branch: $BASE_REF"
           echo "PR author: $PR_AUTHOR"
 
-          if [[ "$HEAD_REPO" != "$BASE_REPO" ]]; then
+          if [[ -z "$HEAD_REPO" || -z "$BASE_REPO" || "$HEAD_REPO" != "$BASE_REPO" ]]; then
             REASON="Cross-repository pull requests are not allowed."
 
           elif [[ "$BASE_REF" == "main" ]]; then
@@ -84,9 +84,24 @@ jobs:
 
           elif [[ "$BASE_REF" == "develop" ]]; then
             case "$HEAD_REF" in
-              main|feature/*|release/*|hotfix/*|sync/*)
+              main|feature/*|release/*|hotfix/*)
                 ALLOWED=true
                 REASON="Development integration is allowed."
+                ;;
+
+              sync/*)
+                if [[ "$HEAD_REF" =~ ^sync/release-v[0-9]+\.[0-9]+\.[0-9]+$ ]] &&
+                  [[ -n "$AUTOMATION_BOT_LOGIN" ]] &&
+                  [[ "$PR_AUTHOR" == "$AUTOMATION_BOT_LOGIN" ]]; then
+
+                  ALLOWED=true
+                  REASON="Authorized release synchronization is allowed."
+
+                else
+
+                  REASON="Invalid synchronization branch or PR author."
+
+                fi
                 ;;
 
               *)
