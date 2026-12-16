@@ -34,7 +34,7 @@
 | 무결성 검증 | SHA-256 |
 | 배포 대상 | GitHub Releases |
 | 배포 형식 | Wheel 및 sdist |
-| 인증 | GITHUB_TOKEN |
+| 인증 | GITHUB_TOKEN (CI/CD), GitHub App 설치 토큰 (Release Please/Sync Develop) |
 | 릴리스 승인 | 개발자의 Release PR 병합 |
 
 현재 배포 범위에는 PyPI, TestPyPI, Docker 이미지, 클라우드 서버 및 별도의 패키지 저장소 배포를 포함하지 않는다.
@@ -56,7 +56,10 @@
 | Hatchling | Wheel 및 sdist 빌드 |
 | Twine | 배포 패키지 메타데이터 검증 |
 | verify_distribution.py | 배포 파일 구성 및 무결성 검증 |
-| GitHub CLI | Release Assets 업로드 및 검증 |
+| GitHub CLI | Release Assets 및 동기화 PR 관리 |
+| GitHub App | 자동화 PR 및 릴리스 인증 |
+| Branch Policy | PR 출발·대상 브랜치 및 Bot 검사 |
+| Sync Develop | 릴리스 커밋의 develop 동기화 |
 
 ## 4. 전체 자동화 구조
 
@@ -66,13 +69,13 @@ Feature Branch
       v
 Pull Request -> Develop
       |
-      +-- CI 검사
+      +-- CI Gate / Branch Policy 검사
       +-- Squash Merge
       |
       v
 Pull Request -> Main
       |
-      +-- CI 검사
+      +-- CI Gate / Branch Policy 검사
       +-- Merge Commit
       |
       v
@@ -111,6 +114,15 @@ Publish GitHub Release Assets
       |
       v
 배포 완료
+      |
+      v
+Sync Develop (GitHub App)
+      +-- 릴리스 SHA 검증 및 동기화 필요 여부 확인
+      +-- Sync 브랜치 및 PR 생성 또는 재사용
+      +-- Merge Commit Auto Merge 요청
+      +-- Branch Policy / CI Gate 통과 후 병합
+      v
+Develop 동기화 완료 (실제 병합 확인)
 ```
 
 ## 5. GitHub Actions 워크플로우
@@ -183,6 +195,29 @@ CD 워크플로우는 다음 두 Job으로 구성된다.
 
 패키지 빌드와 실제 배포 권한을 분리하여 최소 권한 원칙을 적용한다.
 
+### 5.4 Branch Policy Workflow
+
+파일: `.github/workflows/branch-policy.yml`
+
+main/develop 대상 PR의 opened, synchronize, reopened, edited, ready_for_review 이벤트에서 실행한다. 동일 저장소 여부, 출발·대상 브랜치 및 자동화 PR 작성자를 검사한다. 권한은 `permissions: {}`이며 필수 검사 이름은 `Branch Policy`이다. 상세 허용 목록과 보안 한계는 VERSIONING.md를 따른다.
+
+### 5.5 Sync Develop Workflow
+
+파일: `.github/workflows/sync-develop.yml`
+
+Release Please의 실제 릴리스 생성 및 CD 성공 후 `workflow_call`로 호출하는 구조이며 수동 `workflow_dispatch`도 지원한다. main에서 실행하고 `release_tag`(vX.Y.Z), `expected_commit_sha`(40자리 SHA)는 필수, `mode`는 `validate`(기본) 또는 `sync`이다.
+
+| 모드 | 동작 |
+|---|---|
+| validate | 릴리스·커밋·동기화 필요 여부 및 로컬 병합 결과 검사, 원격 변경 없음 |
+| sync | 검증 후 브랜치 Push, PR 생성/재사용 및 Auto Merge 요청 |
+
+이미 릴리스 SHA가 develop의 조상이면 정상 생략한다. sync 모드는 저장소 Auto Merge 및 Merge Commit 허용 여부를 확인한다. 기존 PR 이력에서 종료되었거나 대상이 변경된 PR을 발견하면 중단한다. 기존 브랜치는 예상 병합 트리와 부모 커밋이 일치할 때만 재사용한다. 신규 Push는 빈 expected value의 `--force-with-lease`로 기존 브랜치 덮어쓰기를 방지한다.
+
+PR의 작성자, 저장소, 대상, Head/Base SHA를 검증하고 `gh pr merge --auto --merge --match-head-commit`으로 요청한다. `enabled`는 대기 상태, `merged`는 즉시 병합된 상태다. Outputs는 `sync_required`, `sync_branch`, `release_sha`, `pr_number`, `pr_url`, `auto_merge_status`이며 실패 시에도 가능한 범위에서 Summary를 출력한다.
+
+동시 실행 그룹은 `sync-develop`, `cancel-in-progress: false`이다. 이는 모든 대기 실행을 보존하는 FIFO 큐가 아니며, Auto Merge 대기 기간까지 잠그지 않는다. 연속 릴리스는 실제 develop 이력과 PR 상태를 확인한다.
+
 ## 6. CD 실행 모드
 
 ### 6.1 Validate Mode
@@ -227,20 +262,34 @@ CD 워크플로우는 새로운 Git Tag 또는 GitHub Release를 직접 생성�
 
 ## 8. 인증 및 권한 정책
 
-GitHub Actions의 기본 인증에는 GITHUB_TOKEN을 사용한다.
+| 실행 영역 | 인증 | 권한 정책 |
+|---|---|---|
+| CI / CD Build | GITHUB_TOKEN | contents: read |
+| CD Publish | GITHUB_TOKEN | contents: write |
+| Branch Policy | 별도 토큰 없음 | permissions: {} |
+| Release Please | GitHub App 설치 토큰 | Contents, Pull requests, Issues 쓰기 |
+| Sync Develop validate | GitHub App 설치 토큰 | Contents, Pull requests 읽기 |
+| Sync Develop sync | GitHub App 설치 토큰 | Contents, Pull requests 쓰기 |
 
-| 실행 영역 | 권한 정책 |
-|---|---|
-| CI | 읽기 권한 |
-| CD Build | 읽기 권한 |
-| Release Please | Release 및 PR 관리에 필요한 쓰기 권한 |
-| CD Publish | Release Assets 관리에 필요한 쓰기 권한 |
+Reusable Workflow의 GITHUB_TOKEN 권한은 호출자가 허용한 범위를 넘지 않는다. App 설치 토큰은 별도 인증이며 발급 시 작업별 권한을 제한한다. PAT는 사용하지 않는다.
 
-Reusable Workflow는 호출자로부터 허용된 권한 범위 내에서 실행한다.
+### 8.1 GitHub App 설정
 
-현재는 별도의 PAT 또는 외부 인증 토큰을 사용하지 않는다.
+| 저장소 설정 | 이름 | 용도 |
+|---|---|---|
+| Actions Variable | `DEV_AUTOMATION_APP_ID` | App ID |
+| Actions Variable | `DEV_AUTOMATION_BOT_LOGIN` | 실제 App Bot 로그인 이름 |
+| Actions Secret | `DEV_AUTOMATION_PRIVATE_KEY` | PEM 개인 키 |
 
-추가 인증 수단의 도입은 개발자의 검토 및 승인을 필요로 한다.
+App은 필요한 저장소에만 설치하고 Contents/Pull requests/Issues 권한을 승인된 범위에서 부여한다. Metadata 읽기는 기본 권한이다. 워크플로우 파일 변경을 포함하는 Push는 추가 Workflows 권한이 필요할 수 있으므로 실제 오류와 권한 요구를 확인한 후 승인받는다. 보호 브랜치 우회 권한은 부여하지 않는다.
+
+Sync Develop은 `actions/create-github-app-token@v2`로 설치 토큰을 발급한다. 개인 키와 토큰을 로그, 문서, Git에 기록하지 않는다. 같은 App의 개인 키는 해당 App의 다른 설치에도 접근할 수 있으므로 Sandbox와 운영 환경은 별도 App/키로 격리하는 것을 권장한다. 키 노출 시 폐기·교체하고 영향 범위를 확인한다.
+
+### 8.2 저장소 병합 설정
+
+Allow merge commits, Allow squash merging, Allow auto-merge를 활성화하고 Rebase Merge는 비활성화하는 정책이다. main은 Merge Commit만, develop은 Merge/Squash를 허용하며 CI Gate와 Branch Policy 및 최신 브랜치 조건을 요구한다. Auto Merge 설정은 저장소 전체에 적용되지만 자동화 요청은 Sync PR에만 한정한다. 실제 원격 설정은 별도로 확인한다.
+
+선택적 Protect Sync Branches Ruleset은 `sync/*` 강제 Push 방지용이다. 일반 Push나 삭제까지 차단하지 않으므로 App 전용 수정 권한을 보장하지 않는다. `--match-head-commit`도 요청 시점 검사이며 이후 변경을 영구적으로 제한하지 않는다.
 
 ## 9. Python 패키지 구성
 
@@ -447,18 +496,20 @@ actionlint
 
 1. Feature Branch에서 기능 개발 및 검증
 2. Develop 대상 Pull Request 생성
-3. CI Gate 통과 후 Squash Merge
+3. CI Gate 및 Branch Policy 통과 후 Squash Merge
 4. Main 대상 Pull Request 생성
-5. CI Gate 통과 후 Merge Commit
+5. CI Gate 및 Branch Policy 통과 후 Merge Commit
 6. Release Please 실행 결과 확인
 7. Release PR의 버전 및 변경 이력 검토
-8. Release PR의 CI 결과 확인
+8. Release PR의 CI Gate 및 Branch Policy 결과 확인
 9. 개발자의 Release PR 병합
 10. Release Please의 Git Tag 및 GitHub Release 생성
 11. CD 자동 실행 및 패키지 검증
 12. Release Assets 업로드 결과 확인
 13. 최종 배포 무결성 확인
-14. Main의 릴리스 변경 사항을 Develop에 동기화
+14. CD 성공 후 Sync Develop 자동 호출 및 PR/Auto Merge 요청
+15. 필수 검사 통과와 실제 Merge Commit 병합 확인
+16. 릴리스 SHA의 develop 포함 여부 및 버전 파일 확인
 
 버전 관리 및 브랜치 동기화는 VERSIONING.md의 정책을 따른다.
 
@@ -492,6 +543,24 @@ Validate Mode에서는 GitHub Release 및 Release Assets를 변경하지 않는�
 
 수동 Release Mode 실행은 개발자의 승인하에 진행한다.
 
+### 16.3 수동 Sync Develop 실행
+
+CD 복구 후 자동 동기화가 누락되었을 때 개발자 승인하에 실행한다. 먼저 Release Assets의 배포 및 무결성 검증을 완료한다. 수동 Sync는 CD 성공 자체를 검증하지 않는다.
+
+```powershell
+git fetch origin --tags
+git rev-parse "v0.1.0^{commit}"
+```
+
+| 항목 | 입력값 예시 |
+|---|---|
+| Use workflow from | main |
+| release_tag | v0.1.0 |
+| expected_commit_sha | 위 명령의 실제 40자리 SHA |
+| mode | validate 또는 sync |
+
+예시 태그는 실제 릴리스 태그로 바꾼다. validate로 먼저 확인할 수 있으며 sync 실행은 원격 변경을 수반한다.
+
 ## 17. 배포 완료 기준
 
 다음 조건을 모두 충족해야 정상적인 배포 완료로 판단한다.
@@ -506,6 +575,16 @@ Validate Mode에서는 GitHub Release 및 Release Assets를 변경하지 않는�
 - SHA-256 무결성 검사 성공
 - Release Assets 업로드 또는 기존 파일 검증 성공
 - 원격 배포 파일 최종 검증 성공
+
+배포 완료와 동기화 완료는 별도로 판단한다. 동기화 완료는 실제 PR 병합(또는 이미 반영된 릴리스)과 다음 명령의 종료 코드 0으로 확인한다.
+
+```powershell
+git fetch origin --prune --tags
+git merge-base --is-ancestor "v0.1.0^{commit}" origin/develop
+$LASTEXITCODE
+```
+
+버전 파일과 CHANGELOG도 확인한다. Auto Merge가 enabled인 것만으로 완료 처리하지 않는다.
 
 ## 18. 실패 및 복구 정책
 
@@ -562,11 +641,41 @@ GitHub의 Immutable Releases 설정은 이러한 배포 방식과 충돌할 수 
 
 불변 릴리스 정책을 도입할 경우 Draft Release 기반 배포 등 전체 릴리스 절차의 변경을 검토한다.
 
+### 18.6 Sync Develop 실패 및 복구
+
+| 상황 | 대응 |
+|---|---|
+| CD 실패 | 기존 Artifact 기반 배포 복구 후 수동 Sync 검토 |
+| 병합 충돌 | 자동 merge abort, 개발자가 직접 충돌 해결 |
+| 오래된 Sync 브랜치 / develop 변경 | 자동 갱신·Force Push 없이 중단, 수동 복구 |
+| 기존 브랜치 트리 또는 부모 불일치 | 중단하고 임의 변경 조사 |
+| 종료된 PR / 대상 변경 | 자동 재생성 금지, 개발자 판단 |
+| Auto Merge 또는 필수 검사 실패 | 설정과 로그 확인, 우회 금지 |
+| 이미 동기화된 릴리스 | 정상 생략 |
+
+실패 시 Summary와 실제 PR 상태를 확인한다. 기존 Auto Merge 요청은 워크플로우 실패만으로 해제되지 않을 수 있으므로 복구 전에 개발자가 필요시 해제한다. 기존 PR과 브랜치를 무단 삭제하지 않는다.
+
+충돌 또는 오래된 브랜치 복구 예시:
+
+```powershell
+git fetch origin --tags
+git switch develop
+git pull --ff-only origin develop
+git switch -c feature/release-sync-recovery
+git merge --no-ff "v0.1.0^{commit}"
+```
+
+충돌을 직접 해결하고 진행 중인 개발 변경과 릴리스 버전 정보를 보존한다. 승인 후 PR을 생성하고 필수 검사 통과 후 반드시 Merge Commit으로 develop에 병합한다. Squash/Rebase는 릴리스 조상 이력을 보존하지 못할 수 있다. 이미 더 최신 릴리스가 반영되었는지도 확인한다.
+
+동기화 브랜치는 자동 삭제하지 않는다. 릴리스 SHA가 develop에 포함되고 PR이 병합되었으며 추가 작업이 없음을 확인한 뒤 승인받아 `git push origin --delete sync/release-v0.1.0`으로 정리할 수 있다. 저장소 전체 자동 브랜치 삭제 설정은 변경하지 않는다.
+
 ## 19. 배포 테스트 환경
 
 실제 릴리스 생성 및 실패 복구 검증은 운영 저장소와 분리된 Sandbox 저장소에서 수행할 수 있다.
 
-Sandbox 검증 대상:
+9-9 단계의 Sandbox 통합 테스트는 비공개 저장소 기능 제한으로 생략한다. 9-8 전달본의 YAML/Bash 정적 검사와 실제 GitHub 인증·PR 생성·자동 병합 검증은 별개다. 원격 통합 검증은 완료로 기록하지 않으며 첫 정식 릴리스에서 확인한다.
+
+향후 환경이 허용될 때 검증할 대상:
 
 - Release PR 생성
 - Git Tag 및 GitHub Release 생성
@@ -577,6 +686,8 @@ Sandbox 검증 대상:
 - 부분 배포 복구
 - 기존 파일 충돌 감지
 - 실패 Job 재실행
+- GitHub App 인증, Branch Policy, Sync PR 자동 생성 및 Auto Merge
+- 충돌, 오래된 브랜치, 중복 PR 및 수동 종료 처리
 
 운영 저장소의 버전 이력을 테스트 목적으로 변경하지 않는다.
 
@@ -628,6 +739,8 @@ Get-FileHash *.tar.gz -Algorithm SHA256
 - 배포 환경 승인 정책
 - Immutable Releases 지원
 - 장기 배포 Artifact 보존 정책
+- Sync 브랜치 수정 권한 격리 및 안전한 자동 갱신
+- 연속 릴리스 동기화 큐 및 자동 병합 상태 추적
 
 위 항목은 향후 개선 대상으로 관리하며 현재 배포 환경에 구현된 기능으로 간주하지 않는다.
 

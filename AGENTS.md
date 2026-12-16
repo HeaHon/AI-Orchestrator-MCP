@@ -115,7 +115,7 @@ uv run --locked pytest --cov=orchestrator --cov-report=term-missing
 ### Git 작업 절차
 
 - 프로젝트는 GitFlow 브랜치 전략을 사용한다.
-- 일반적인 개발 작업은 `develop` 또는 `feature/*` 브랜치에서 수행한다.
+- 일반적인 개발 작업은 `develop`에서 분기한 `feature/*` 등 승인된 작업 브랜치에서 수행한다.
 - `main` 브랜치에 직접 변경 사항을 반영하지 않는다.
 - 기존 작업 브랜치와 변경 사항을 확인한 후 작업을 시작한다.
 - 개발자의 명시적 승인 없이 Commit, Push, Merge, Rebase를 수행하지 않는다.
@@ -151,12 +151,13 @@ uv run --locked pytest --cov=orchestrator --cov-report=term-missing
 - 보호 브랜치에 직접 Push하거나 직접 병합한 변경 사항을 Push하지 않는다.
 - 코드 변경은 승인된 Feature 또는 작업 브랜치에서 수행한다.
 - Pull Request 생성, 병합 및 원격 브랜치 삭제는 개발자의 명시적인 승인에 따라 수행한다.
-- 모든 Pull Request는 CI Gate 검증을 통과해야 한다.
+- 보호 브랜치 대상 PR은 CI Gate와 Branch Policy를 모두 통과해야 한다. Feature → Main 및 외부 저장소 PR은 허용하지 않는다.
 - CI 실패를 우회하기 위해 검사 규칙, 워크플로우 또는 GitHub Rulesets를 임의로 변경하지 않는다.
 - Force Push, 보호 브랜치 삭제 및 우회 권한 사용을 금지한다.
 - GitFlow Finish 기능을 사용하여 보호 브랜치에 직접 변경 사항을 반영하지 않는다.
 - Release Please가 생성한 Pull Request를 임의로 병합하거나 종료하지 않는다.
-- 릴리스 이후 main과 develop의 동기화는 Pull Request를 통해 수행한다.
+- CD 성공 후 승인된 Sync Develop 워크플로우가 App Bot으로 `sync/release-vX.Y.Z → develop` PR을 생성하고 Merge Commit 자동 병합을 요청한다. 일반 AI 에이전트의 Git 작업 승인 규칙은 그대로 적용한다.
+- Sync 브랜치를 수동으로 수정하거나 강제 Push하지 않는다. 복구 PR은 개발자 승인 후 Merge Commit으로 병합한다.
 - 상세 버전 및 브랜치 관리 정책은 `docs/VERSIONING.md`를 따른다.
 
 ## 7. 지속적 통합(CI)
@@ -183,7 +184,8 @@ uv run --locked pytest --cov=orchestrator --cov-report=term-missing
 - CI 워크플로우 변경은 승인된 작업 범위 내에서 수행한다.
 - CI 워크플로우에는 필요한 최소 권한만 부여한다.
 - 인증 정보 및 Secret을 소스 코드나 실행 로그에 노출하지 않는다.
-- CI와 Release Please의 역할 및 권한을 분리한다.
+- CI/CD의 GITHUB_TOKEN과 Release Please·Sync Develop의 GitHub App 설치 토큰을 분리한다. Branch Policy는 `permissions: {}`를 유지한다.
+- App 개인 키, 설치 토큰을 출력하거나 커밋하지 않는다. 설치 범위와 권한 변경은 승인받는다.
 - 브랜치 보호 정책과 필수 상태 검사 설정을 임의로 변경하지 않는다.
 
 ### 검증 결과 보고
@@ -270,7 +272,8 @@ CI/CD, 버전 관리, 패키지 빌드 및 배포 관련 작업을 수행하기 
 
 - GitHub Actions 원격 워크플로우 실행 및 재실행
 - Release Please 워크플로우 수동 실행
-- CD Release Mode 실행
+- CD Release Mode 및 Sync Develop 원격 실행
+- Sync PR 수동 종료·재개, 자동 병합 설정 변경 및 복구 브랜치 정리
 - Release PR 병합 또는 종료
 - Git Tag 생성, 수정 또는 삭제
 - GitHub Release 생성, 수정 또는 삭제
@@ -289,7 +292,9 @@ CI/CD, 버전 관리, 패키지 빌드 및 배포 관련 작업을 수행하기 
 
 - Release Please가 관리하는 버전 정보 직접 수정
 - CHANGELOG.md의 릴리스 변경 이력 임의 수정
-- Release PR 자동 병합
+- Release PR 및 일반 PR 자동 병합 (승인된 Sync Develop 자동화만 예외)
+- Sync PR의 Squash/Rebase 병합, 자동 충돌 해결, 오래된 Sync 브랜치 강제 갱신
+- 수동 종료된 Sync PR의 임의 재생성
 - 기존 릴리스 버전 재사용
 - 기존 Release Assets 자동 덮어쓰기
 - GitHub CLI의 `--clobber` 옵션을 통한 배포 파일 덮어쓰기
@@ -326,7 +331,9 @@ CI/CD 실패 시 다음 순서로 작업한다.
 7. 변경 사항을 다시 검증한다.
 8. 원격 배포 복구 작업은 개발자의 승인을 받는다.
 
-기존 릴리스가 생성되었다는 이유만으로 배포가 완료되었다고 판단하지 않는다.
+기존 릴리스가 생성되었다는 이유만으로 배포가 완료되었다고 판단하지 않는다. Auto Merge 요청 성공도 실제 병합 완료를 뜻하지 않는다. CD 성공과 develop의 릴리스 커밋 포함 여부를 각각 확인한다.
+
+Sync 실패 시 기존 PR의 자동 병합 상태와 원격 브랜치를 먼저 확인한다. 충돌 또는 오래된 브랜치는 개발자 승인 후 수동 복구하며, 실패한 워크플로우가 기존 Auto Merge를 자동 해제한다고 가정하지 않는다. 상세 절차는 DEPLOYMENT.md를 따른다.
 
 재빌드된 패키지의 무결성이 기존 배포 파일과 일치하지 않는 경우 자동으로 기존 파일을 삭제하거나 덮어쓰지 않는다.
 
@@ -356,4 +363,4 @@ CI/CD 및 배포 관련 작업 완료 시 다음 사항을 보고한다.
 - 추가 승인 또는 후속 작업 필요 여부
 - 권장 Conventional Commit 메시지
 
-실제 원격 워크플로우를 실행하지 않은 경우 로컬 검증 결과와 원격 검증 필요 사항을 명확하게 구분한다.
+실제 원격 워크플로우를 실행하지 않은 경우 로컬 검증 결과와 원격 검증 필요 사항을 명확하게 구분한다. 9-9 Sandbox 통합 검증은 기능 제한으로 생략되었으므로 성공으로 보고하지 않는다. 운영 저장소에 검증용 릴리스를 발행하지 않는다.
