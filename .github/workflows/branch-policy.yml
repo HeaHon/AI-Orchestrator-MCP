@@ -33,6 +33,7 @@ jobs:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           BASE_REPO: ${{ github.event.pull_request.base.repo.full_name }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          AUTOMATION_BOT_LOGIN: ${{ vars.DEV_AUTOMATION_BOT_LOGIN }}
         run: |
           set -euo pipefail
 
@@ -61,11 +62,18 @@ jobs:
                 ;;
 
               release-please--branches--main|release-please--branches--main--components--AI-Orchestrator-MCP)
-                if [[ "$PR_AUTHOR" == "github-actions[bot]" ]]; then
+
+                if [[ "$PR_AUTHOR" == "github-actions[bot]" ]] ||
+                   [[ -n "$AUTOMATION_BOT_LOGIN" &&
+                      "$PR_AUTHOR" == "$AUTOMATION_BOT_LOGIN" ]]; then
+
                   ALLOWED=true
-                  REASON="Release Please pull request is allowed."
+                  REASON="Authorized Release Please pull request is allowed."
+
                 else
+
                   REASON="Invalid Release Please pull request author."
+
                 fi
                 ;;
 
