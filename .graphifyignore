@@ -1,0 +1,74 @@
+# ==================================================
+# Graphify Ignore - AI-Orchestrator-MCP
+# ==================================================
+
+# Version Control
+.git/
+
+# Python Virtual Environments
+.venv/
+venv/
+env/
+.uv-cache/
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Lint & Type Check Cache
+.ruff_cache/
+.pyright/
+.mypy_cache/
+
+# Test & Coverage Artifacts
+.pytest_cache/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+test-results/
+
+# Build & Distribution
+build/
+dist/
+*.egg-info/
+*.whl
+
+# IDE & Editor
+.vscode/
+.idea/
+.vs/
+
+# CI/CD Configuration
+.github/
+
+# Dependency Lock Files
+uv.lock
+
+# Environment & Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Runtime Artifacts
+logs/
+*.log
+tmp/
+temp/
+
+# Local AI Tool Data
+.claude/
+.codex/
+
+# Operating System
+.DS_Store
+Thumbs.db
+
+# Graphify Output
+graphify-out/
