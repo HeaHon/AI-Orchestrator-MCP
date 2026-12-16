@@ -6,7 +6,7 @@ AI-Orchestrator-MCP는 Codex와 Claude Code 같은 AI 에이전트에 소프트�
 
 ## 현재 상태
 
-현재 개발 인프라(CI/CD, Release Please, Python 패키지 검증 및 배포 자동화)를 구축했으며, 첫 기능 릴리스 `v0.1.0`을 목표로 합니다. `v0.1.0`에서는 두 에이전트의 CLI 호출을 구현·검증하고, `v0.2.0`에서 MCP 서버를 구현할 예정입니다.
+현재 개발 인프라(CI/CD, Release Please, Python 패키지 검증 및 배포 자동화, Branch Policy, GitHub App 및 Develop 자동 동기화)를 구축했으며, 첫 기능 릴리스 `v0.1.0`을 목표로 합니다. 자동 동기화의 Sandbox 통합 검증은 비공개 저장소 기능 제한으로 생략했으며, 첫 정식 릴리스에서 실제 동작을 확인할 예정입니다. `v0.1.0`에서는 두 에이전트의 CLI 호출을 구현·검증하고, `v0.2.0`에서 MCP 서버를 구현할 예정입니다.
 
 ## 아키텍처
 
@@ -74,7 +74,7 @@ flowchart LR
 
 ## 개발과 릴리스
 
-- **개발 흐름** · 일반 작업은 `develop` 또는 `feature/*`에서 진행합니다. 릴리스할 변경은 PR로 `main`에 반영합니다.
+- **개발 흐름** · 일반 작업은 `develop`에서 분기한 `feature/*`에서 진행하며 PR로 통합합니다. 릴리스할 변경은 PR로 `main`에 반영합니다.
 - **릴리스** · Release Please는 `main`의 커밋을 바탕으로 버전과 변경 이력을 제안합니다. 개발자가 릴리스 PR을 검토·병합하면 태그와 GitHub Release를 생성하고 CD가 패키지를 배포하는 흐름입니다. [Release Please 워크플로](./.github/workflows/release-please.yml)
 
 ### CI/CD
@@ -83,18 +83,20 @@ flowchart LR
 코드 검증, 테스트, 버전 관리 및 Python 패키지 배포를 자동화합니다.
 
 - CI: Ruff, Pyright, pytest, 패키지 빌드 검증
-- Version Management: Release Please
+- Branch Policy: 허용된 브랜치 병합 방향과 자동화 Bot 검사
+- Version Management: Release Please (GitHub App 인증)
+- Sync Develop: CD 성공 후 동기화 PR 생성 및 Merge Commit 자동 병합 요청
 - Package Build: Hatchling
 - Package Validation: Twine 및 자체 검증 스크립트
 - Distribution: GitHub Releases
 - Integrity Verification: SHA-256
 
 실제 릴리스 발행은 개발자의 Release PR 검토 및 병합을 통해 결정되며,
-릴리스 생성 이후 패키지 빌드 및 배포 과정은 자동으로 진행됩니다.
+릴리스 생성 이후 패키지 빌드 및 배포 과정은 자동으로 진행됩니다. CD 성공 후 `sync/release-vX.Y.Z → develop` PR을 생성하고 필수 검사 통과 후 자동 병합하도록 요청합니다. 충돌이나 오래된 브랜치는 수동 복구하며, Release PR 자체는 자동 병합하지 않습니다.
 
 자세한 내용은 [배포 및 CI/CD 정책](docs/DEPLOYMENT.md)을 참고하세요.
 
-[CI 워크플로](./.github/workflows/ci.yml) · [CD 워크플로](./.github/workflows/cd.yml)
+[CI 워크플로](./.github/workflows/ci.yml) · [CD 워크플로](./.github/workflows/cd.yml) · [Branch Policy](./.github/workflows/branch-policy.yml) · [Sync Develop](./.github/workflows/sync-develop.yml)
 
 ## 테스트 및 검증 계획
 
