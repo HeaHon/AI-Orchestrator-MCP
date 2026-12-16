@@ -1,10 +1,12 @@
 @AGENTS.md
+@docs/VERSIONING.md
+@docs/DEPLOYMENT.md
 
 # Claude Code 개발 지침
 
 ## 작업 범위와 인계
 
-- 공통 개발 지침을 적용하고, Git 및 릴리스 작업 전 [버전 관리 정책](docs/VERSIONING.md)을 읽는다.
+- 공통 개발 지침을 적용하고, Git 및 릴리스 작업 전 [버전 관리 정책](docs/VERSIONING.md)과 [배포 정책](docs/DEPLOYMENT.md)을 확인한다.
 - 코드 수정 전 관련 코드의 구조, 의존성 및 기존 구현 방식을 확인한다.
 - 개발자가 승인한 작업 범위를 벗어나는 변경을 수행하지 않는다.
 - 다른 AI 에이전트가 작성한 코드 및 변경 사항을 임의로 되돌리지 않는다.

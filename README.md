@@ -6,7 +6,7 @@ AI-Orchestrator-MCP는 Codex와 Claude Code 같은 AI 에이전트에 소프트�
 
 ## 현재 상태
 
-이 저장소는 초기 설계 단계입니다. GitHub Actions의 기본 CI와 Release Please 설정이 들어 있습니다. 다음 작업은 [Python 개발 환경과 CI 구축](#python-ci-setup)입니다. 개발 환경과 CI를 마련한 뒤 `v0.1.0`에서 두 에이전트의 CLI 호출을 구현·검증하고, `v0.2.0`에서 MCP 서버를 구현합니다.
+현재 개발 인프라(CI/CD, Release Please, Python 패키지 검증 및 배포 자동화)를 구축했으며, 첫 기능 릴리스 `v0.1.0`을 목표로 합니다. `v0.1.0`에서는 두 에이전트의 CLI 호출을 구현·검증하고, `v0.2.0`에서 MCP 서버를 구현할 예정입니다.
 
 ## 아키텍처
 
@@ -54,20 +54,6 @@ flowchart LR
 | `v0.7.0` | 워크플로 자동화 | 작업 라우팅, 검증 루프, 재시도 조건과 종료 기준을 적용한다. | 워크플로 설계, 반복 검증 |
 | `v1.0.0` | 안정화 | 공개 인터페이스와 사용 절차를 문서화하고 여러 대상 저장소에서 전체 작업 흐름을 검증한다. | 통합, 호환성, 안정화 |
 
-## 연구 계획
-
-같은 작업과 완료 기준으로 실행 방식을 비교합니다. 모델·CLI 버전, 권한, 시작 코드, 반복 횟수와 실패 사례를 기록하고, 측정할 수 없는 지표는 그 이유를 남깁니다. 실험 절차와 결과는 `docs/RESEARCH.md`에 기록할 예정입니다.
-
-| 연구 항목 | 비교 대상 | 측정 지표 |
-| --- | --- | --- |
-| 토큰 사용량 | 단일 에이전트 / 멀티 에이전트 | 에이전트별 입력·출력 및 작업 전체 사용량 |
-| 작업 완료 시간 | 단일 에이전트의 직접 구현 / 작업 위임 | 요청부터 검증 완료까지 걸린 시간 |
-| 코드 품질 | 단일 검토 / 교차 검토 | 동일 테스트의 통과율, 발견한 결함 |
-| 컨텍스트 효율 | 소스 직접 탐색 / 공유 문서 / Graphify | 컨텍스트 토큰, 탐색 시간, 관련 파일 확인 정확도 |
-| 통신 방식 | CLI 직접 호출 / MCP 도구 호출 | 호출 지연, 오류율 |
-| 작업 정확도 | 단일 분석 / 독립적인 복수 분석 | 요구사항 충족률, 누락 항목 |
-| 병렬 개발 | 순차 실행 / 병렬 실행 | 전체 소요 시간, 충돌 수와 해결 시간 |
-
 ## 기술 스택과 권장 개발 환경
 
 최소 Python 버전은 **3.12**이며, 로컬 개발과 초기 CI의 기준도 **Python 3.12**입니다. `.python-version`에 기본 버전을 지정하고, `pyproject.toml`에 프로젝트 및 도구 설정을 둡니다. 로컬과 CI 모두 `uv.lock`에 잠긴 의존성을 사용합니다. [uv 프로젝트 구성](https://docs.astral.sh/uv/concepts/projects/layout/)
@@ -86,7 +72,31 @@ flowchart LR
 
 도구별 설정은 공식 문서를 참고합니다. [uv](https://docs.astral.sh/uv/) · [Hatchling](https://hatch.pypa.io/latest/config/build/) · [Python 하위 프로세스](https://docs.python.org/3.12/library/asyncio-subprocess.html) · [Pydantic](https://docs.pydantic.dev/latest/) · [Ruff](https://docs.astral.sh/ruff/) · [Pyright](https://github.com/microsoft/pyright) · [pytest](https://docs.pytest.org/) · [pytest-asyncio](https://pytest-asyncio.readthedocs.io/) · [pytest-cov](https://pytest-cov.readthedocs.io/) · [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)
 
-## CI 검증 계획
+## 개발과 릴리스
+
+- **개발 흐름** · 일반 작업은 `develop` 또는 `feature/*`에서 진행합니다. 릴리스할 변경은 PR로 `main`에 반영합니다.
+- **릴리스** · Release Please는 `main`의 커밋을 바탕으로 버전과 변경 이력을 제안합니다. 개발자가 릴리스 PR을 검토·병합하면 태그와 GitHub Release를 생성하고 CD가 패키지를 배포하는 흐름입니다. [Release Please 워크플로](./.github/workflows/release-please.yml)
+
+### CI/CD
+
+본 프로젝트는 GitHub Actions와 Release Please를 기반으로
+코드 검증, 테스트, 버전 관리 및 Python 패키지 배포를 자동화합니다.
+
+- CI: Ruff, Pyright, pytest, 패키지 빌드 검증
+- Version Management: Release Please
+- Package Build: Hatchling
+- Package Validation: Twine 및 자체 검증 스크립트
+- Distribution: GitHub Releases
+- Integrity Verification: SHA-256
+
+실제 릴리스 발행은 개발자의 Release PR 검토 및 병합을 통해 결정되며,
+릴리스 생성 이후 패키지 빌드 및 배포 과정은 자동으로 진행됩니다.
+
+자세한 내용은 [배포 및 CI/CD 정책](docs/DEPLOYMENT.md)을 참고하세요.
+
+[CI 워크플로](./.github/workflows/ci.yml) · [CD 워크플로](./.github/workflows/cd.yml)
+
+## 테스트 및 검증 계획
 
 코어와 CLI 어댑터는 하위 프로세스와 작업 로직을 검증합니다. `v0.2.0`부터는 MCP 도구 호출과 요청·응답 검증을 추가합니다. 코어·어댑터 검사와 MCP 인터페이스 검사는 각각 실행할 수 있도록 구성합니다.
 
@@ -113,17 +123,46 @@ flowchart LR
 | `v0.7.0` | 작업 라우팅, 재시도, 검증 루프 |
 | `v1.0.0` | 전체 통합 테스트와 지원 환경 호환성 |
 
-## 개발과 릴리스
+## 배포 패키지
 
-| 문서 | 내용 |
-| --- | --- |
-| [AGENTS.md](./AGENTS.md) | 공통 협업·검증 규칙과 Graphify 사용 기준 |
-| [CLAUDE.md](./CLAUDE.md) | Claude Code 작업 지침과 Headroom·Ponytail 사용 범위 |
-| [docs/VERSIONING.md](./docs/VERSIONING.md) | GitFlow, 승인 절차, Conventional Commits, SemVer 및 릴리스 정책 |
+정식 릴리스가 발행되면 GitHub Releases를 통해 다음 배포 파일을 제공합니다.
 
-- **개발 흐름** · 일반 작업은 `develop` 또는 `feature/*`에서 진행합니다. 릴리스할 변경은 PR로 `main`에 반영합니다.
-- **CI/CD** · 현재 기본 CI는 `main`·`develop` 푸시와 두 브랜치 대상 PR에서 Runner 환경과 체크아웃을 검증합니다. 패키지 배포 자동화는 후속 작업입니다. [CI 워크플로](./.github/workflows/ci.yml)
-- **릴리스** · Release Please는 `main`의 커밋을 바탕으로 버전과 변경 이력을 제안합니다. 개발자가 릴리스 PR을 검토·병합하면 태그와 GitHub Release를 생성하는 흐름입니다. [Release Please 워크플로](./.github/workflows/release-please.yml)
+| 파일 | 설명 |
+|---|---|
+| Wheel (.whl) | Python 패키지 설치 |
+| Source Distribution (.tar.gz) | 소스 기반 빌드 및 설치 |
+| SHA256SUMS.txt | 배포 파일 무결성 검증 |
+
+GitHub에서 자동으로 제공하는 Source code 아카이브는
+Python Source Distribution과 별개의 저장소 소스 코드 스냅샷입니다.
+
+배포 파일은 GitHub Releases에서 확인할 수 있습니다.
+
+현재 프로젝트는 PyPI 배포를 지원하지 않습니다.
+
+## 연구 계획
+
+같은 작업과 완료 기준으로 실행 방식을 비교합니다. 모델·CLI 버전, 권한, 시작 코드, 반복 횟수와 실패 사례를 기록하고, 측정할 수 없는 지표는 그 이유를 남깁니다. 실험 절차와 결과는 `docs/RESEARCH.md`에 기록할 예정입니다.
+
+| 연구 항목 | 비교 대상 | 측정 지표 |
+| --- | --- | --- |
+| 토큰 사용량 | 단일 에이전트 / 멀티 에이전트 | 에이전트별 입력·출력 및 작업 전체 사용량 |
+| 작업 완료 시간 | 단일 에이전트의 직접 구현 / 작업 위임 | 요청부터 검증 완료까지 걸린 시간 |
+| 코드 품질 | 단일 검토 / 교차 검토 | 동일 테스트의 통과율, 발견한 결함 |
+| 컨텍스트 효율 | 소스 직접 탐색 / 공유 문서 / Graphify | 컨텍스트 토큰, 탐색 시간, 관련 파일 확인 정확도 |
+| 통신 방식 | CLI 직접 호출 / MCP 도구 호출 | 호출 지연, 오류율 |
+| 작업 정확도 | 단일 분석 / 독립적인 복수 분석 | 요구사항 충족률, 누락 항목 |
+| 병렬 개발 | 순차 실행 / 병렬 실행 | 전체 소요 시간, 충돌 수와 해결 시간 |
+
+## 관련 문서
+
+| 문서 | 설명 |
+|---|---|
+| [VERSIONING.md](docs/VERSIONING.md) | 버전 관리, 브랜치, 커밋 및 릴리스 정책 |
+| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | CI/CD, 패키지 배포 및 실패 복구 정책 |
+| [AGENTS.md](AGENTS.md) | AI 에이전트 공통 개발 지침 |
+| [CLAUDE.md](CLAUDE.md) | Claude Code 개발 지침 |
+| [CHANGELOG.md](CHANGELOG.md) | 버전별 변경 이력 |
 
 ## 라이선스
 
